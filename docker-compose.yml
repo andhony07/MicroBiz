@@ -1,3 +1,5 @@
+name: paytrack
+
 services:
   postgres:
     image: postgres:16-alpine
@@ -5,7 +7,7 @@ services:
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-paytrack}
       POSTGRES_USER: ${POSTGRES_USER:-paytrack_user}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me-postgres-password}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-paytrack_dev_pg_pass_2026}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -29,12 +31,16 @@ services:
       dockerfile: infrastructure/docker/backend.Dockerfile
     restart: unless-stopped
     env_file:
-      - .env.example
+      - path: .env.example
+        required: true
+      - path: .env
+        required: false
     environment:
-      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-paytrack_user}:${POSTGRES_PASSWORD:-change-me-postgres-password}@postgres:5432/${POSTGRES_DB:-paytrack}
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-paytrack_user}:${POSTGRES_PASSWORD:-paytrack_dev_pg_pass_2026}@postgres:5432/${POSTGRES_DB:-paytrack}
       REDIS_URL: redis://redis:6379/0
       CELERY_BROKER_URL: redis://redis:6379/1
       CELERY_RESULT_BACKEND: redis://redis:6379/2
+      CORS_ORIGINS: '["http://localhost:3001","http://127.0.0.1:3001","http://localhost:5175"]'
     depends_on:
       postgres:
         condition: service_healthy
@@ -42,7 +48,7 @@ services:
         condition: service_healthy
     command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"
     ports:
-      - "8000:8000"
+      - "8002:8000"
     volumes:
       - backend_uploads:/app/uploads
 
@@ -52,9 +58,12 @@ services:
       dockerfile: infrastructure/docker/backend.Dockerfile
     restart: unless-stopped
     env_file:
-      - .env.example
+      - path: .env.example
+        required: true
+      - path: .env
+        required: false
     environment:
-      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-paytrack_user}:${POSTGRES_PASSWORD:-change-me-postgres-password}@postgres:5432/${POSTGRES_DB:-paytrack}
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-paytrack_user}:${POSTGRES_PASSWORD:-paytrack_dev_pg_pass_2026}@postgres:5432/${POSTGRES_DB:-paytrack}
       REDIS_URL: redis://redis:6379/0
       CELERY_BROKER_URL: redis://redis:6379/1
       CELERY_RESULT_BACKEND: redis://redis:6379/2
@@ -71,9 +80,12 @@ services:
       dockerfile: infrastructure/docker/backend.Dockerfile
     restart: unless-stopped
     env_file:
-      - .env.example
+      - path: .env.example
+        required: true
+      - path: .env
+        required: false
     environment:
-      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-paytrack_user}:${POSTGRES_PASSWORD:-change-me-postgres-password}@postgres:5432/${POSTGRES_DB:-paytrack}
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-paytrack_user}:${POSTGRES_PASSWORD:-paytrack_dev_pg_pass_2026}@postgres:5432/${POSTGRES_DB:-paytrack}
       REDIS_URL: redis://redis:6379/0
       CELERY_BROKER_URL: redis://redis:6379/1
       CELERY_RESULT_BACKEND: redis://redis:6379/2
@@ -88,11 +100,14 @@ services:
     build:
       context: .
       dockerfile: infrastructure/docker/frontend.Dockerfile
+      args:
+        VITE_API_BASE_URL: /api/v1
     restart: unless-stopped
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
     ports:
-      - "3000:80"
+      - "3001:80"
 
 volumes:
   postgres_data:

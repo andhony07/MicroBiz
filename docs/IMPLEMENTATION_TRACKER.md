@@ -1,6 +1,6 @@
 # PayTrack Implementation Tracker
 
-Last Updated: 2026-12-07 (Milestone 2 Audit & Remediation Complete)
+Last Updated: 2026-12-07 (Docker Port Isolation & Deployment Preparation Complete)
 
 ## Milestones & Module Status
 
@@ -13,6 +13,7 @@ Last Updated: 2026-12-07 (Milestone 2 Audit & Remediation Complete)
 | 5. Notifications, Analytics & Reports | SMS (DLT) & WhatsApp Cloud adapters, Celery tasks, IST Decimal analytics, CSV/PDF reports | Completed | 4 unit/integration tests passed |
 | 6. Frontend (React + TS) | 12 pages, Tailwind, Recharts, TanStack Query, Zod forms, dark/light mode, mobile nav | Completed | `tsc -b && vite build` + Playwright E2E |
 | 7. Milestone 2 Audit & Remediation | Independent audit, 6 security/financial fixes, expanded 20-test pytest + Playwright E2E | Completed | 20/20 pytest + Playwright verified |
+| 8. Docker Port Isolation & Prep | Isolated ports (`3001`/`8002`), relative `/api/v1` Nginx proxy, isolated volumes/network | Completed (Config Validated) | `docker compose config`, `nginx -t`, `netstat` port check, bundle check; container runtime startup pending |
 
-## Current Blockers
-- Docker Desktop daemon is not running on this Windows host (`npipe:////./pipe/dockerDesktopLinuxEngine` unavailable), so multi-container Docker Compose runtime verification is **Blocked**.
+## Current Notes
+- PayTrack containers have been prepared and validated for isolated startup (`paytrack` project, ports `3001` and `8002`) without touching `cloudpulse`, `cloudpulse-staging`, or `fixvox`. Runtime container startup (`docker compose up -d --build`) has not yet been executed.

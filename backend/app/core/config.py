@@ -30,7 +30,7 @@ class Settings(BaseSettings):
     encryption_key: str = Field(default="")
     timezone: str = "Asia/Kolkata"
     cors_origins: List[str] = Field(
-        default_factory=lambda: ["http://localhost:5173", "http://localhost:3000"]
+        default_factory=lambda: ["http://localhost:3001", "http://localhost:5175"]
     )
     max_upload_size_mb: int = 10
     demo_mode_enabled: bool = True
