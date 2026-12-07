@@ -10,7 +10,9 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_owner_store, require_role
 from app.core.database import get_db
-from app.core.exceptions import NotFoundError
+from pathlib import Path
+from app.core.config import get_settings
+from app.core.exceptions import NotFoundError, ValidationError
 from app.integrations.bank_statements.csv_parser import CSVStatementParser
 from app.models.auth import User
 from app.models.reconciliation import ReconciliationBatch, ReconciliationRecord
@@ -48,7 +50,12 @@ async def preview_csv_headers(
     _: User = Depends(require_role("owner")),
 ) -> dict[str, list[str]]:
     """Inspect CSV column headers before importing so owner can map columns if needed."""
+    ext = Path(file.filename or "").suffix.lower()
+    if ext != ".csv":
+        raise ValidationError("Only .csv bank statement files are supported")
     content = await file.read()
+    if len(content) > get_settings().max_upload_bytes:
+        raise ValidationError("File exceeds maximum allowed upload size")
     parser = CSVStatementParser()
     return {"headers": parser.detect_headers(content)}
 

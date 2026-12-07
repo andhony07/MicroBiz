@@ -1,8 +1,11 @@
 """Store profile and receiving bank/UPI account management."""
 
+import io
 import uuid
 from pathlib import Path
 from typing import Optional
+
+from PIL import Image, UnidentifiedImageError
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -222,6 +225,12 @@ def save_store_logo(
         raise ValidationError("Logo must be a PNG or JPEG image")
     if len(content) > 2 * 1024 * 1024:
         raise ValidationError("Logo file size must not exceed 2 MB")
+
+    try:
+        with Image.open(io.BytesIO(content)) as img:
+            img.verify()
+    except (UnidentifiedImageError, Exception) as exc:
+        raise ValidationError("Uploaded file is not a valid PNG or JPEG image") from exc
 
     upload_dir = Path("uploads") / "logos"
     upload_dir.mkdir(parents=True, exist_ok=True)

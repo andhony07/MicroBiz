@@ -22,6 +22,7 @@ from app.schemas.transaction import (
     TransactionOut,
 )
 from app.services.audit_service import record_audit_event
+from app.services.notification_service import dispatch_transaction_notifications
 from app.services.transaction_service import create_transaction
 
 router = APIRouter(prefix="/providers", tags=["Payment Providers"])
@@ -190,4 +191,5 @@ async def ingest_bank_webhook(
         # Idempotent webhook delivery must not create duplicate totals
         raise ConflictError("Duplicate webhook event rejected (idempotent)")
 
+    dispatch_transaction_notifications(db, store=store, transaction=txn)
     return TransactionOut.model_validate(txn)

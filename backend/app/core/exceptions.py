@@ -1,6 +1,7 @@
 """Centralized application exceptions and FastAPI error handlers."""
 
 from fastapi import FastAPI, Request, status
+from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
@@ -46,7 +47,7 @@ class ConflictError(PayTrackError):
 
 class ValidationError(PayTrackError):
     def __init__(self, message: str = "Validation error") -> None:
-        super().__init__(message, status.HTTP_422_UNPROCESSABLE_ENTITY, "validation_error")
+        super().__init__(message, 422, "validation_error")
 
 
 class RateLimitError(PayTrackError):
@@ -76,12 +77,12 @@ def register_exception_handlers(app: FastAPI) -> None:
         request: Request, exc: RequestValidationError
     ) -> JSONResponse:
         return JSONResponse(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=422,
             content={
                 "error": {
                     "code": "request_validation_error",
                     "message": "Invalid request payload",
-                    "details": exc.errors(),
+                    "details": jsonable_encoder(exc.errors()),
                 }
             },
         )

@@ -72,24 +72,36 @@ def create_app() -> FastAPI:
     async def security_and_rate_limit_middleware(request: Request, call_next) -> Response:
         # Request size limit check
         content_length = request.headers.get("content-length")
-        if content_length and int(content_length) > settings.max_upload_bytes + (1024 * 1024):
-            return JSONResponse(
-                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-                content={"error": {"code": "payload_too_large", "message": "Request payload exceeds limit"}},
-            )
+        if content_length:
+            try:
+                parsed_len = int(content_length)
+            except ValueError:
+                return JSONResponse(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    content={"error": {"code": "invalid_content_length", "message": "Invalid Content-Length header"}},
+                )
+            if parsed_len > settings.max_upload_bytes + (1024 * 1024):
+                return JSONResponse(
+                    status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                    content={"error": {"code": "payload_too_large", "message": "Request payload exceeds limit"}},
+                )
 
-        # Basic per-IP rate limiting
+        # Basic per-IP rate limiting with stale bucket cleanup
         client_ip = request.client.host if request.client else "unknown"
         now = time.monotonic()
         window_start = now - 60.0
-        timestamps = [t for t in rate_buckets[client_ip] if t > window_start]
+        timestamps = [t for t in rate_buckets.get(client_ip, []) if t > window_start]
         if len(timestamps) >= settings.rate_limit_per_minute:
+            rate_buckets[client_ip] = timestamps
             return JSONResponse(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
                 content={"error": {"code": "rate_limit_exceeded", "message": "Rate limit exceeded"}},
             )
         timestamps.append(now)
         rate_buckets[client_ip] = timestamps
+        if len(rate_buckets) > 1000:
+            for ip_key in [k for k, v in rate_buckets.items() if not v or v[-1] <= window_start]:
+                del rate_buckets[ip_key]
 
         response = await call_next(request)
         response.headers["X-Content-Type-Options"] = "nosniff"

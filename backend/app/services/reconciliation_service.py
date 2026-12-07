@@ -78,6 +78,7 @@ def import_and_reconcile_csv(
     reversal_count = 0
     duplicate_count = 0
     seen_utrs_in_file: set[str] = set()
+    suggested_txn_ids: set[uuid.UUID] = set()
 
     # Load live (non-demo) transactions for matching
     live_txns = list(
@@ -121,9 +122,13 @@ def import_and_reconcile_csv(
                     matched_txn_id = matched_txn.id
                     confidence = Decimal("70.00")
             elif row.direction == "credit":
-                # Fuzzy suggestion by exact amount and +/- 24h timestamp window
+                # Fuzzy suggestion by exact amount and +/- 24h timestamp window (one-to-one)
                 for candidate in live_txns:
-                    if candidate.amount == row.amount and candidate.reconciliation_status == "unreconciled":
+                    if (
+                        candidate.id not in suggested_txn_ids
+                        and candidate.amount == row.amount
+                        and candidate.reconciliation_status == "unreconciled"
+                    ):
                         if row.transaction_date and candidate.transaction_timestamp:
                             c_ts = (
                                 candidate.transaction_timestamp.replace(tzinfo=timezone.utc)
@@ -138,6 +143,7 @@ def import_and_reconcile_csv(
                             if abs(c_ts - r_ts) <= timedelta(hours=24):
                                 match_status = "suggested_match"
                                 matched_txn_id = candidate.id
+                                suggested_txn_ids.add(candidate.id)
                                 confidence = Decimal("75.00")
                                 break
                 if match_status == "unmatched":

@@ -166,9 +166,13 @@ class CSVStatementParser(StatementParser):
                 direction = "debit"
                 amount = debit_val
             elif credit_val == Decimal("0.00") and mapping.get("amount_col"):
-                amount = _clean_decimal(raw_row.get(mapping["amount_col"]))
+                raw_amt_str = str(raw_row.get(mapping["amount_col"], "") or "").strip()
+                is_negative = raw_amt_str.startswith("-") or (
+                    raw_amt_str.startswith("(") and raw_amt_str.endswith(")")
+                )
+                amount = _clean_decimal(raw_amt_str.strip("()"))
                 type_val = str(raw_row.get(mapping.get("type_col") or "", "") or "").lower()
-                if "dr" in type_val or "debit" in type_val:
+                if is_negative or "dr" in type_val or "debit" in type_val:
                     direction = "debit"
 
             if amount <= Decimal("0.00"):

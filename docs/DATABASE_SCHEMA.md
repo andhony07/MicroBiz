@@ -1,6 +1,6 @@
 # Database Schema
 
-PayTrack uses 17 normalized tables managed via Alembic (`backend/migrations/versions/`):
+PayTrack uses 18 normalized tables managed via Alembic (`backend/migrations/versions/`):
 
 1. `roles` & `users` & `user_sessions` — RBAC roles (`owner`, `staff`), bcrypt password hashes, lockout counters, and JTI-based session revocation.
 2. `stores` & `receiving_accounts` — Store metadata, `demo_mode_enabled` flag, and owner-configured receiving UPI/bank accounts (never storing raw PINs/passwords).

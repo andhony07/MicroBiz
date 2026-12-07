@@ -17,14 +17,17 @@ router = APIRouter(prefix="/audit", tags=["Security & Audit Logs"])
 @router.get("/logs", response_model=list[AuditLogOut])
 def list_audit_logs(
     limit: int = Query(default=100, ge=1, le=500),
-    _: User = Depends(require_role("owner")),
+    current_user: User = Depends(require_role("owner")),
     store: Store = Depends(get_owner_store),
     db: Session = Depends(get_db),
 ) -> list[AuditLogOut]:
-    """List immutable security & financial audit events for the store."""
+    """List immutable security & financial audit events scoped strictly to this store and owner."""
     logs = db.scalars(
         select(AuditLog)
-        .where((AuditLog.store_id == store.id) | (AuditLog.store_id.is_(None)))
+        .where(
+            (AuditLog.store_id == store.id)
+            | ((AuditLog.store_id.is_(None)) & (AuditLog.user_id == current_user.id))
+        )
         .order_by(AuditLog.created_at.desc())
         .limit(limit)
     ).all()
