@@ -11,6 +11,36 @@ UPI_VPA_REGEX = re.compile(r"^[a-zA-Z0-9.\-_]{2,64}@[a-zA-Z0-9]{2,32}$")
 IFSC_REGEX = re.compile(r"^[A-Z]{4}0[A-Z0-9]{6}$")
 
 
+def _validate_upi(v: str) -> str:
+    v = v.strip()
+    if not UPI_VPA_REGEX.match(v):
+        raise ValueError("Invalid UPI ID format (expected handle@bank, e.g. name@okaxis)")
+    return v
+
+
+def _validate_ifsc(v: str) -> str:
+    v = v.strip().upper()
+    if v and not IFSC_REGEX.match(v):
+        raise ValueError("Invalid IFSC code format (expected 11 chars, e.g. SBIN0001234)")
+    return v
+
+
+def _validate_last4(v: str) -> str:
+    v = v.strip()
+    if v and (len(v) != 4 or not v.isdigit()):
+        raise ValueError("account_number_last4 must be exactly 4 digits")
+    return v
+
+
+def _validate_mcc(v: Optional[str]) -> Optional[str]:
+    if v is None or v.strip() == "":
+        return None
+    v = v.strip()
+    if not (v.isdigit() and len(v) == 4):
+        raise ValueError("Merchant Category Code (MCC) must be a 4-digit bank-issued code")
+    return v
+
+
 class StoreCreate(BaseModel):
     name: str = Field(min_length=2, max_length=150)
     business_type: str = Field(default="Grocery Store", max_length=80)
@@ -61,36 +91,22 @@ class ReceivingAccountCreate(BaseModel):
     @field_validator("upi_id")
     @classmethod
     def validate_upi_id(cls, v: str) -> str:
-        v = v.strip()
-        if not UPI_VPA_REGEX.match(v):
-            raise ValueError("Invalid UPI ID format (expected handle@bank, e.g. name@okaxis)")
-        return v
+        return _validate_upi(v)
 
     @field_validator("ifsc_code")
     @classmethod
     def validate_ifsc(cls, v: str) -> str:
-        v = v.strip().upper()
-        if v and not IFSC_REGEX.match(v):
-            raise ValueError("Invalid IFSC code format (expected 11 chars, e.g. SBIN0001234)")
-        return v
+        return _validate_ifsc(v)
 
     @field_validator("account_number_last4")
     @classmethod
     def validate_last4(cls, v: str) -> str:
-        v = v.strip()
-        if v and (len(v) != 4 or not v.isdigit()):
-            raise ValueError("account_number_last4 must be exactly 4 digits")
-        return v
+        return _validate_last4(v)
 
     @field_validator("merchant_category_code")
     @classmethod
     def validate_mcc(cls, v: Optional[str]) -> Optional[str]:
-        if v is None or v.strip() == "":
-            return None
-        v = v.strip()
-        if not (v.isdigit() and len(v) == 4):
-            raise ValueError("Merchant Category Code (MCC) must be a 4-digit bank-issued code")
-        return v
+        return _validate_mcc(v)
 
 
 class ReceivingAccountUpdate(BaseModel):
@@ -104,6 +120,31 @@ class ReceivingAccountUpdate(BaseModel):
     is_verified: Optional[bool] = None
     is_primary: Optional[bool] = None
     is_active: Optional[bool] = None
+
+    @field_validator("account_label", "account_holder_name", "bank_name")
+    @classmethod
+    def strip_text_fields(cls, v: Optional[str]) -> Optional[str]:
+        return v.strip() if v is not None else None
+
+    @field_validator("upi_id")
+    @classmethod
+    def validate_upi_id(cls, v: Optional[str]) -> Optional[str]:
+        return _validate_upi(v) if v is not None else None
+
+    @field_validator("ifsc_code")
+    @classmethod
+    def validate_ifsc(cls, v: Optional[str]) -> Optional[str]:
+        return _validate_ifsc(v) if v is not None else None
+
+    @field_validator("account_number_last4")
+    @classmethod
+    def validate_last4(cls, v: Optional[str]) -> Optional[str]:
+        return _validate_last4(v) if v is not None else None
+
+    @field_validator("merchant_category_code")
+    @classmethod
+    def validate_mcc(cls, v: Optional[str]) -> Optional[str]:
+        return _validate_mcc(v)
 
 
 class ReceivingAccountOut(BaseModel):

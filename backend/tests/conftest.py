@@ -16,6 +16,7 @@ if str(BACKEND_DIR) not in sys.path:
 
 os.environ.setdefault("APP_ENV", "test")
 os.environ.setdefault("RATE_LIMIT_PER_MINUTE", "1000")
+os.environ["DATABASE_URL"] = "sqlite+pysqlite:///:memory:"
 
 from app.core.database import Base, get_db
 from app.main import create_app

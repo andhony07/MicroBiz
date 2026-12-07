@@ -167,6 +167,16 @@ def create_receiving_account(
     return account
 
 
+IDENTITY_SENSITIVE_FIELDS = frozenset({
+    "upi_id",
+    "account_holder_name",
+    "bank_name",
+    "account_number_last4",
+    "ifsc_code",
+    "merchant_category_code",
+})
+
+
 def update_receiving_account(
     db: Session,
     *,
@@ -175,7 +185,7 @@ def update_receiving_account(
     user_id: uuid.UUID,
     data: ReceivingAccountUpdate,
 ) -> ReceivingAccount:
-    """Update a receiving account."""
+    """Update a receiving account, enforcing verification invalidation on identity changes."""
     account = db.scalar(
         select(ReceivingAccount).where(
             ReceivingAccount.id == account_id,
@@ -187,6 +197,12 @@ def update_receiving_account(
         raise NotFoundError("Receiving account not found")
 
     updates = data.model_dump(exclude_unset=True)
+    editing_identity_fields = any(f in updates for f in IDENTITY_SENSITIVE_FIELDS)
+    if editing_identity_fields and updates.get("is_verified") is True:
+        raise ValidationError(
+            "Verification status cannot be granted while editing account details"
+        )
+
     if updates.get("is_primary"):
         others = db.scalars(
             select(ReceivingAccount).where(
@@ -198,8 +214,25 @@ def update_receiving_account(
         for other in others:
             other.is_primary = False
 
+    changed_fields: list[str] = []
+    identity_changed = False
     for k, v in updates.items():
-        setattr(account, k, v)
+        if k == "is_verified":
+            continue
+        if getattr(account, k) != v:
+            setattr(account, k, v)
+            changed_fields.append(k)
+            if k in IDENTITY_SENSITIVE_FIELDS:
+                identity_changed = True
+
+    verification_invalidated = False
+    if identity_changed and account.is_verified:
+        account.is_verified = False
+        verification_invalidated = True
+    elif not editing_identity_fields and "is_verified" in updates:
+        if account.is_verified != updates["is_verified"]:
+            account.is_verified = updates["is_verified"]
+            changed_fields.append("is_verified")
 
     record_audit_event(
         db,
@@ -208,7 +241,11 @@ def update_receiving_account(
         resource_id=str(account.id),
         store_id=store.id,
         user_id=user_id,
-        details={"updated_fields": list(updates.keys())},
+        details={
+            "updated_fields": changed_fields,
+            "verification_invalidated": verification_invalidated,
+            "result": "success",
+        },
         commit=False,
     )
     db.commit()
