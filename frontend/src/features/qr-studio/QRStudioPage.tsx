@@ -68,9 +68,14 @@ export function QRStudioPage() {
     enabled: Boolean(store),
   });
 
+  const [showInactiveHistory, setShowInactiveHistory] = useState(false);
+
   const { data: savedConfigs } = useQuery({
-    queryKey: ["qr-configs"],
-    queryFn: () => apiRequest<QRConfiguration[]>("/qr/configs"),
+    queryKey: ["qr-configs", showInactiveHistory],
+    queryFn: () =>
+      apiRequest<QRConfiguration[]>(
+        `/qr/configs?include_inactive=${showInactiveHistory}`
+      ),
     enabled: Boolean(store),
   });
 
@@ -193,6 +198,7 @@ export function QRStudioPage() {
       }),
     onSuccess: async (updated) => {
       await qc.invalidateQueries({ queryKey: ["receiving-accounts"] });
+      await qc.invalidateQueries({ queryKey: ["qr-configs"] });
       setIsEditingAccount(false);
       setEditServerError(null);
       notify(
@@ -319,6 +325,10 @@ export function QRStudioPage() {
                 </span>
               </div>
             )}
+
+            <div className="rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-900/50 dark:text-slate-300">
+              Generating a QR displays payment instructions only — verify actual funds received in <strong>Bank Reconciliation</strong> using the receiving account holder&apos;s bank statement CSV, with explicit account-holder consent and bank-term compliance.
+            </div>
 
             {isEditingAccount && selectedAccount && (
               <form
@@ -571,35 +581,68 @@ export function QRStudioPage() {
       </div>
 
       {/* Saved Configs */}
-      {savedConfigs && savedConfigs.length > 0 && (
+      {(savedConfigs && savedConfigs.length > 0) || showInactiveHistory ? (
         <Card className="p-5">
-          <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
-            Saved QR Configurations
-          </h3>
-          <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-3">
-            {savedConfigs.slice(0, 6).map((cfg) => (
-              <div
-                key={cfg.id}
-                className="flex items-center justify-between rounded-lg border border-slate-200 p-3 text-xs dark:border-slate-800"
-              >
-                <div>
-                  <div className="font-semibold">{cfg.label}</div>
-                  <div className="text-slate-500">
-                    {cfg.qr_mode === "fixed_amount" ? `Fixed ₹${cfg.fixed_amount}` : "Static QR"}
-                  </div>
-                </div>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => downloadLayout(cfg.id, "counter_stand")}
-                >
-                  Stand
-                </Button>
-              </div>
-            ))}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                Saved QR Configurations
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Invalidated QRs remain in history for audit traceability and cannot be downloaded or presented as active.
+              </p>
+            </div>
+            <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+              <input
+                type="checkbox"
+                checked={showInactiveHistory}
+                onChange={(e) => setShowInactiveHistory(e.target.checked)}
+                className="rounded border-slate-300 text-sky-600"
+              />
+              <span>Show Inactive History</span>
+            </label>
           </div>
+          {!savedConfigs || savedConfigs.length === 0 ? (
+            <p className="mt-3 text-xs text-slate-500">No saved QR configurations found.</p>
+          ) : (
+            <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-3">
+              {savedConfigs.slice(0, 9).map((cfg) => (
+                <div
+                  key={cfg.id}
+                  className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 p-3 text-xs dark:border-slate-800"
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 font-semibold">
+                      <span className="truncate">{cfg.label}</span>
+                      {!cfg.is_active && (
+                        <span className="rounded bg-rose-500/15 px-1.5 py-0.5 text-[10px] font-medium text-rose-600 dark:text-rose-400">
+                          Inactive
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-slate-500">
+                      {cfg.qr_mode === "fixed_amount" ? `Fixed ₹${cfg.fixed_amount}` : "Static QR"}
+                    </div>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={!cfg.is_active}
+                    title={
+                      cfg.is_active
+                        ? "Download printable counter stand"
+                        : "Inactive QR invalidated after account edit"
+                    }
+                    onClick={() => downloadLayout(cfg.id, "counter_stand")}
+                  >
+                    {cfg.is_active ? "Stand" : "Locked"}
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
         </Card>
-      )}
+      ) : null}
     </div>
   );
 }

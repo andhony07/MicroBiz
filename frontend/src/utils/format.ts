@@ -26,19 +26,35 @@ export function getStatusBadgeClasses(status: string): string {
     case "confirmed":
     case "settled":
     case "matched":
+    case "manual_reviewed":
     case "sent":
     case "delivered":
+    case "dispatched":
     case "active":
+    case "recorded":
+    case "classified":
+    case "upi_matched":
+    case "closed":
+    case "paid":
       return "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/25";
     case "pending":
     case "detected":
     case "retrying":
+    case "delivery_uncertain":
     case "suggested_match":
+    case "ambiguous":
     case "unconfigured":
+    case "pending_review":
+    case "awaiting_review":
+    case "reopened":
+    case "partially_paid":
+    case "unpaid":
       return "bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/25";
     case "failed":
     case "reversed":
     case "refunded":
+    case "duplicate":
+    case "rejected":
     case "error":
       return "bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/25";
     default:

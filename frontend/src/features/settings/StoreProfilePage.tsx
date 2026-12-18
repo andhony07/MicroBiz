@@ -137,6 +137,9 @@ export function StoreProfilePage() {
           <p className="text-xs text-slate-500">
             PayTrack never fabricates UPI IDs or stores UPI PINs/passwords. Enter the exact verified UPI ID linked to the receiving bank account.
           </p>
+          <div className="rounded-lg border border-sky-500/25 bg-sky-500/5 px-3 py-2 text-xs text-slate-600 dark:text-slate-300">
+            <strong>Operational Prerequisite:</strong> If the receiving bank account belongs to another family member (for example, the owner&apos;s mother), confirm explicit account-holder consent and ensure the bank&apos;s account terms allow store collections. Reconcile credits using that account&apos;s bank statement CSV.
+          </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <Input placeholder="Account Label" value={accLabel} onChange={(e) => setAccLabel(e.target.value)} />
             <Input placeholder="Verified Beneficiary Name" value={holderName} onChange={(e) => setHolderName(e.target.value)} />

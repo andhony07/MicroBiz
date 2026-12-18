@@ -167,3 +167,12 @@ def render_printable_layout(
     buf = io.BytesIO()
     canvas.save(buf, format="PNG", optimize=True)
     return buf.getvalue()
+
+
+def decode_qr_image(png_bytes: bytes) -> list[str]:
+    """Decode QR payloads directly from PNG bytes using zxing-cpp."""
+    import zxingcpp
+
+    with Image.open(io.BytesIO(png_bytes)) as img:
+        results = zxingcpp.read_barcodes(img)
+    return [r.text for r in results if getattr(r, "text", None)]

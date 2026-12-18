@@ -8,6 +8,9 @@ import { LoginPage } from "../features/auth/LoginPage";
 import { DashboardPage } from "../features/dashboard/DashboardPage";
 import { TransactionsPage } from "../features/transactions/TransactionsPage";
 import { TransactionDetailPage } from "../features/transactions/TransactionDetailPage";
+import { FinancialLedgerPage } from "../features/ledger/FinancialLedgerPage";
+import { CashOperationsPage } from "../features/operations/CashOperationsPage";
+import { SuppliersPage } from "../features/operations/SuppliersPage";
 import { QRStudioPage } from "../features/qr-studio/QRStudioPage";
 import { AnalyticsPage } from "../features/analytics/AnalyticsPage";
 import { ReconciliationPage } from "../features/reconciliation/ReconciliationPage";
@@ -61,6 +64,9 @@ export function App() {
                 <Route path="/" element={<DashboardPage />} />
                 <Route path="/transactions" element={<TransactionsPage />} />
                 <Route path="/transactions/:id" element={<TransactionDetailPage />} />
+                <Route path="/ledger" element={<FinancialLedgerPage />} />
+                <Route path="/operations/cash" element={<CashOperationsPage />} />
+                <Route path="/suppliers" element={<SuppliersPage />} />
                 <Route path="/qr-studio" element={<QRStudioPage />} />
                 <Route path="/analytics" element={<AnalyticsPage />} />
                 <Route path="/reconciliation" element={<ReconciliationPage />} />

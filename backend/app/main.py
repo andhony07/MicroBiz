@@ -12,7 +12,10 @@ from app.api.v1 import (
     analytics,
     audit,
     auth,
+    ledger,
+    messaging,
     notifications,
+    operations,
     providers,
     qr,
     reconciliation,
@@ -121,9 +124,14 @@ def create_app() -> FastAPI:
     app.include_router(stores.router, prefix=api_prefix)
     app.include_router(qr.router, prefix=api_prefix)
     app.include_router(transactions.router, prefix=api_prefix)
+    app.include_router(ledger.router, prefix=api_prefix)
+    app.include_router(operations.categories_router, prefix=api_prefix)
+    app.include_router(operations.cash_closings_router, prefix=api_prefix)
+    app.include_router(operations.suppliers_router, prefix=api_prefix)
     app.include_router(providers.router, prefix=api_prefix)
     app.include_router(reconciliation.router, prefix=api_prefix)
     app.include_router(notifications.router, prefix=api_prefix)
+    app.include_router(messaging.router, prefix=api_prefix)
     app.include_router(analytics.router, prefix=api_prefix)
     app.include_router(reports.router, prefix=api_prefix)
     app.include_router(audit.router, prefix=api_prefix)

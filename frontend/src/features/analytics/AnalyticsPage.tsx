@@ -107,8 +107,8 @@ export function AnalyticsPage() {
         </Select>
       </div>
 
-      {/* 11 KPI summary grid */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+      {/* KPI summary grid */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">
         <Card className="p-4">
           <div className="text-[11px] text-slate-500">This Week</div>
           <div className="mt-1 font-mono text-base font-bold">{formatINR(data.kpis.this_week_revenue)}</div>
@@ -122,17 +122,37 @@ export function AnalyticsPage() {
           <div className="mt-1 font-mono text-base font-bold">{formatINR(data.kpis.average_transaction_value)}</div>
         </Card>
         <Card className="p-4">
-          <div className="text-[11px] text-slate-500">Highest Txn</div>
-          <div className="mt-1 font-mono text-base font-bold">{formatINR(data.kpis.highest_transaction)}</div>
+          <div className="text-[11px] text-slate-500">Confirmed Count</div>
+          <div className="mt-1 font-mono text-base font-bold">{data.kpis.total_confirmed_transactions}</div>
         </Card>
         <Card className="p-4">
-          <div className="text-[11px] text-slate-500">Lowest Txn</div>
-          <div className="mt-1 font-mono text-base font-bold">{formatINR(data.kpis.lowest_transaction)}</div>
+          <div className="text-[11px] text-slate-500">Reconciliation Rate</div>
+          <div className="mt-1 font-mono text-base font-bold text-emerald-500">
+            {data.kpis.reconciliation_rate_pct || "0.00"}%
+          </div>
+        </Card>
+        <Card className="p-4">
+          <div className="text-[11px] text-slate-500">Unmatched Credits</div>
+          <div className="mt-1 font-mono text-base font-bold text-amber-500">
+            {formatINR(data.kpis.unmatched_credits_amount || "0")}
+          </div>
+          <div className="text-[10px] text-slate-400">
+            {data.kpis.unmatched_credits_count || 0} row(s)
+          </div>
         </Card>
         <Card className="p-4">
           <div className="text-[11px] text-slate-500">Pending (Excluded)</div>
           <div className="mt-1 font-mono text-base font-bold text-amber-500">
             {formatINR(data.kpis.pending_verification_amount)}
+          </div>
+        </Card>
+        <Card className="p-4">
+          <div className="text-[11px] text-slate-500">Reversed / Refunded</div>
+          <div className="mt-1 font-mono text-base font-bold text-rose-500">
+            {formatINR(Number(data.kpis.reversed_amount) + Number(data.kpis.refunded_amount))}
+          </div>
+          <div className="text-[10px] text-slate-400">
+            {(data.kpis.reversed_count || 0) + (data.kpis.refunded_count || 0)} txn(s)
           </div>
         </Card>
       </div>
@@ -261,6 +281,26 @@ export function AnalyticsPage() {
               </BarChart>
             </ResponsiveContainer>
           </div>
+        </Card>
+
+        <Card className="p-5 lg:col-span-2">
+          <h3 className="mb-3 text-sm font-semibold">9. Confirmed Evidence / Payment Method Breakdown</h3>
+          {!data.method_breakdown || data.method_breakdown.length === 0 ? (
+            <p className="text-xs text-slate-500">No confirmed customer transactions in the selected period.</p>
+          ) : (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              {data.method_breakdown.map((m) => (
+                <div
+                  key={m.method}
+                  className="rounded-lg border border-slate-200 p-3 text-xs dark:border-slate-800"
+                >
+                  <div className="capitalize text-slate-500">{m.method.replace(/_/g, " ")}</div>
+                  <div className="mt-1 font-mono text-base font-bold">{formatINR(m.amount)}</div>
+                  <div className="text-[11px] text-slate-400">{m.count} confirmed txn(s)</div>
+                </div>
+              ))}
+            </div>
+          )}
         </Card>
       </div>
     </div>

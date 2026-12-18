@@ -26,6 +26,10 @@ SENSITIVE_KEYS = frozenset({
     "app_secret",
     "whatsapp_access_token",
     "sms_api_key",
+    "private_key",
+    "vapid_private_key",
+    "p256dh",
+    "auth_secret",
 })
 
 

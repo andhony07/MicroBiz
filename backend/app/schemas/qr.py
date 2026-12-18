@@ -15,6 +15,7 @@ class QRGenerateRequest(BaseModel):
     fixed_amount: Optional[Decimal] = Field(default=None, gt=Decimal("0.00"), le=Decimal("100000.00"))
     transaction_note: str = Field(default="", max_length=80)
     reference_prefix: str = Field(default="PT", min_length=1, max_length=20)
+    transaction_ref: Optional[str] = Field(default=None, max_length=35)
     include_logo: bool = True
     brand_color: str = Field(default="#0F172A", pattern=r"^#[0-9A-Fa-f]{6}$")
     save_config: bool = True

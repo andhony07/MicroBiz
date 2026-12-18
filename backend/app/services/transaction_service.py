@@ -14,8 +14,10 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
 from app.core.exceptions import ConflictError, NotFoundError, ValidationError
+from app.models.qr_report_audit import AuditLog
 from app.models.store import ReceivingAccount, Store
 from app.models.transaction import Transaction, TransactionEvidence
+from app.schemas.analytics import AuditLogOut
 from app.schemas.transaction import (
     PaginatedTransactionsOut,
     TransactionCreate,
@@ -23,12 +25,14 @@ from app.schemas.transaction import (
     TransactionStatusUpdate,
 )
 from app.services.audit_service import record_audit_event
+from app.utils.csv_safety import sanitize_csv_cell
 
 IST = ZoneInfo("Asia/Kolkata")
+AUTHORITATIVE_EVIDENCE_SOURCES = frozenset({"bank_api", "webhook", "bank_statement_csv"})
 
 ALLOWED_STATUS_TRANSITIONS: dict[str, set[str]] = {
-    "pending": {"detected", "confirmed", "settled", "failed", "reversed"},
-    "detected": {"confirmed", "settled", "failed", "reversed"},
+    "pending": {"detected", "confirmed", "failed", "reversed"},
+    "detected": {"confirmed", "failed", "reversed"},
     "confirmed": {"settled", "reversed", "refunded"},
     "settled": {"reversed", "refunded"},
     "failed": set(),
@@ -66,15 +70,34 @@ def create_transaction(
             raise ConflictError("Duplicate transaction: idempotency_key already exists")
 
     if data.external_utr:
+        cleaned_utr = data.external_utr.strip()
+        if len(cleaned_utr) < 6:
+            raise ValidationError("External UTR/RRN must be at least 6 characters")
         existing_utr = db.scalar(
             select(Transaction).where(
                 Transaction.store_id == store.id,
-                Transaction.external_utr == data.external_utr.strip(),
+                Transaction.external_utr == cleaned_utr,
                 Transaction.is_demo == is_demo,
             )
         )
         if existing_utr:
-            raise ConflictError(f"Duplicate transaction: UTR '{data.external_utr}' already exists")
+            raise ConflictError(f"Duplicate transaction: UTR '{cleaned_utr}' already exists")
+    else:
+        cleaned_utr = None
+
+    if not is_demo:
+        if data.evidence_source == "demo_synthetic":
+            raise ValidationError("Live transactions cannot use demo_synthetic evidence source")
+        if data.evidence_source == "qr_intent" and data.status in {"confirmed", "settled"}:
+            raise ValidationError(
+                "UPI intent links cannot confirm or settle a payment without verified bank evidence"
+            )
+        if data.status in {"confirmed", "settled"} and (
+            data.evidence_source not in AUTHORITATIVE_EVIDENCE_SOURCES and not cleaned_utr
+        ):
+            raise ValidationError(
+                "Live payment confirmation or settlement requires an external UTR/RRN or verified bank statement/provider proof"
+            )
 
     if data.receiving_account_id:
         acc = db.scalar(
@@ -93,11 +116,22 @@ def create_transaction(
         prefix = "DEMO DATA – NOT A REAL PAYMENT."
         notes = f"{prefix} {notes}".strip() if notes else prefix
 
+    if is_demo:
+        recon_status = "matched" if data.status in {"confirmed", "settled"} else "unreconciled"
+    elif data.status in {"confirmed", "settled"}:
+        recon_status = (
+            "matched"
+            if data.evidence_source in AUTHORITATIVE_EVIDENCE_SOURCES
+            else "manual_reviewed"
+        )
+    else:
+        recon_status = "unreconciled"
+
     txn = Transaction(
         store_id=store.id,
         receiving_account_id=data.receiving_account_id,
         internal_reference=generate_internal_reference(),
-        external_utr=data.external_utr.strip() if data.external_utr else None,
+        external_utr=cleaned_utr,
         idempotency_key=data.idempotency_key,
         amount=data.amount.quantize(Decimal("0.01")),
         currency="INR",
@@ -107,9 +141,7 @@ def create_transaction(
         evidence_source="demo_synthetic" if is_demo else data.evidence_source,
         provider_reference=data.provider_reference,
         customer_reference=data.customer_reference,
-        reconciliation_status="matched"
-        if data.status in {"confirmed", "settled"} and not is_demo
-        else "unreconciled",
+        reconciliation_status=recon_status,
         is_demo=is_demo,
         notes=notes,
     )
@@ -147,6 +179,10 @@ def create_transaction(
         },
         commit=False,
     )
+    if not is_demo and txn.status in {"confirmed", "settled"}:
+        from app.services.notification_service import record_payment_confirmed_outbox_event
+
+        record_payment_confirmed_outbox_event(db, store=store, transaction=txn, confirmed_at=txn_ts)
     db.commit()
     db.refresh(txn)
     return txn
@@ -178,12 +214,48 @@ def update_transaction_status(
                 f"Invalid status transition from '{txn.status}' to '{data.status}'"
             )
 
+    new_utr = data.external_utr.strip() if data.external_utr and data.external_utr.strip() else None
+    if new_utr:
+        if len(new_utr) < 6:
+            raise ValidationError("External UTR/RRN must be at least 6 characters")
+        dup_utr = db.scalar(
+            select(Transaction).where(
+                Transaction.store_id == store.id,
+                Transaction.external_utr == new_utr,
+                Transaction.is_demo == txn.is_demo,
+                Transaction.id != txn.id,
+            )
+        )
+        if dup_utr:
+            raise ConflictError(f"Duplicate transaction: UTR '{new_utr}' already exists")
+
+    effective_utr = new_utr or txn.external_utr
+    if (
+        not txn.is_demo
+        and data.status in {"confirmed", "settled"}
+        and txn.evidence_source not in AUTHORITATIVE_EVIDENCE_SOURCES
+        and not effective_utr
+    ):
+        raise ValidationError(
+            "Confirming or settling a live payment requires a verified UTR/RRN or bank statement proof"
+        )
+
     prev_status = txn.status
     txn.status = data.status
     if data.reconciliation_status:
         txn.reconciliation_status = data.reconciliation_status
-    if data.external_utr:
-        txn.external_utr = data.external_utr.strip()
+    elif data.status in {"confirmed", "settled"} and txn.reconciliation_status == "unreconciled":
+        txn.reconciliation_status = (
+            "matched"
+            if txn.evidence_source in AUTHORITATIVE_EVIDENCE_SOURCES
+            else "manual_reviewed"
+        )
+    if new_utr:
+        txn.external_utr = new_utr
+    if data.status == "reversed" and txn.payment_type == "customer_payment":
+        txn.payment_type = "reversal"
+    elif data.status == "refunded" and txn.payment_type == "customer_payment":
+        txn.payment_type = "refund"
     if data.notes is not None:
         txn.notes = data.notes
 
@@ -194,7 +266,13 @@ def update_transaction_status(
             source_name="Owner Action",
             raw_reference=txn.external_utr or txn.internal_reference,
             signature_verified=False,
-            payload_json={"from_status": prev_status, "to_status": data.status},
+            payload_json={
+                "from_status": prev_status,
+                "to_status": data.status,
+                "external_utr": txn.external_utr,
+                "reconciliation_status": txn.reconciliation_status,
+                "notes": data.notes,
+            },
         )
     )
     record_audit_event(
@@ -204,15 +282,35 @@ def update_transaction_status(
         resource_id=str(txn.id),
         store_id=store.id,
         user_id=user_id,
-        details={"from": prev_status, "to": data.status},
+        details={
+            "internal_reference": txn.internal_reference,
+            "from": prev_status,
+            "to": data.status,
+            "external_utr": txn.external_utr,
+            "reconciliation_status": txn.reconciliation_status,
+        },
         commit=False,
     )
+    outbox_evt = None
+    newly_confirmed = prev_status not in {"confirmed", "settled"} and txn.status in {"confirmed", "settled"}
+    if not txn.is_demo and newly_confirmed:
+        from app.services.notification_service import record_payment_confirmed_outbox_event
+
+        outbox_evt = record_payment_confirmed_outbox_event(db, store=store, transaction=txn)
     try:
         db.commit()
     except IntegrityError as exc:
         db.rollback()
         raise ConflictError("Duplicate UTR conflict while updating transaction") from exc
     db.refresh(txn)
+
+    if not txn.is_demo and (newly_confirmed or txn.status in {"failed", "reversed", "refunded"}):
+        from app.services.notification_service import dispatch_transaction_notifications
+
+        dispatch_transaction_notifications(
+            db, store=store, transaction=txn, outbox_event=outbox_evt
+        )
+
     return txn
 
 
@@ -224,6 +322,7 @@ def list_transactions(
     status: Optional[str] = None,
     evidence_source: Optional[str] = None,
     payment_type: Optional[str] = None,
+    reconciliation_status: Optional[str] = None,
     date_from: Optional[datetime] = None,
     date_to: Optional[datetime] = None,
     include_demo: bool = False,
@@ -245,6 +344,8 @@ def list_transactions(
         stmt = stmt.where(Transaction.evidence_source == evidence_source)
     if payment_type:
         stmt = stmt.where(Transaction.payment_type == payment_type)
+    if reconciliation_status:
+        stmt = stmt.where(Transaction.reconciliation_status == reconciliation_status)
     if date_from:
         stmt = stmt.where(Transaction.transaction_timestamp >= date_from)
     if date_to:
@@ -303,6 +404,31 @@ def get_transaction_detail(
     return txn
 
 
+def list_transaction_audit_logs(
+    db: Session, *, store_id: uuid.UUID, transaction_id: uuid.UUID
+) -> list[AuditLogOut]:
+    """Return immutable audit log entries scoped to a single transaction."""
+    txn = db.scalar(
+        select(Transaction).where(
+            Transaction.id == transaction_id,
+            Transaction.store_id == store_id,
+            Transaction.deleted_at.is_(None),
+        )
+    )
+    if not txn:
+        raise NotFoundError("Transaction not found")
+    logs = db.scalars(
+        select(AuditLog)
+        .where(
+            AuditLog.store_id == store_id,
+            AuditLog.resource_type == "transaction",
+            AuditLog.resource_id == str(transaction_id),
+        )
+        .order_by(AuditLog.created_at.desc())
+    ).all()
+    return [AuditLogOut.model_validate(entry) for entry in logs]
+
+
 def export_transactions_csv(
     db: Session,
     *,
@@ -334,8 +460,8 @@ def export_transactions_csv(
     for t in res.items:
         ts_ist = t.transaction_timestamp.astimezone(IST).strftime("%Y-%m-%d %H:%M:%S")
         writer.writerow([
-            t.internal_reference,
-            t.external_utr or "",
+            sanitize_csv_cell(t.internal_reference),
+            sanitize_csv_cell(t.external_utr or ""),
             f"{t.amount:.2f}",
             t.status,
             t.payment_type,
@@ -343,7 +469,7 @@ def export_transactions_csv(
             t.reconciliation_status,
             ts_ist,
             "DEMO" if t.is_demo else "LIVE",
-            t.notes or "",
+            sanitize_csv_cell(t.notes or ""),
         ])
     return buf.getvalue()
 

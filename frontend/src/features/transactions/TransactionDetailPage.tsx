@@ -1,10 +1,10 @@
 import React, { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, ShieldCheck } from "lucide-react";
+import { ArrowLeft, History, ShieldCheck } from "lucide-react";
 import { apiRequest } from "../../services/api";
 import { useToast } from "../../hooks/useToast";
-import type { TransactionDetail } from "../../types/api";
+import type { AuditLogItem, TransactionDetail } from "../../types/api";
 import { formatINR, formatISTDateTime } from "../../utils/format";
 import {
   Button,
@@ -19,10 +19,17 @@ export function TransactionDetailPage() {
   const { notify } = useToast();
   const qc = useQueryClient();
   const [utrInput, setUtrInput] = useState("");
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const { data: txn, isLoading } = useQuery({
     queryKey: ["transaction-detail", id],
     queryFn: () => apiRequest<TransactionDetail>(`/transactions/${id}`),
+    enabled: Boolean(id),
+  });
+
+  const { data: auditLogs } = useQuery({
+    queryKey: ["transaction-audit", id],
+    queryFn: () => apiRequest<AuditLogItem[]>(`/transactions/${id}/audit`),
     enabled: Boolean(id),
   });
 
@@ -40,11 +47,17 @@ export function TransactionDetailPage() {
         }),
       }),
     onSuccess: () => {
+      setActionError(null);
       notify("Transaction status updated.");
       qc.invalidateQueries({ queryKey: ["transaction-detail", id] });
+      qc.invalidateQueries({ queryKey: ["transaction-audit", id] });
       qc.invalidateQueries({ queryKey: ["transactions"] });
+      qc.invalidateQueries({ queryKey: ["analytics-overview"] });
     },
-    onError: (e: Error) => notify(e.message, "error"),
+    onError: (e: Error) => {
+      setActionError(e.message);
+      notify(e.message, "error");
+    },
   });
 
   if (isLoading) return <Skeleton className="h-64" />;
@@ -108,11 +121,16 @@ export function TransactionDetailPage() {
             Manual Verification Actions
           </h3>
           <p className="mt-1 text-xs text-slate-500">
-            Verify against your bank passbook/statement before confirming.
+            Verify against your bank passbook or CSV statement before confirming. Live confirmation requires a valid UTR/RRN.
           </p>
+          {actionError && (
+            <div className="mt-3 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-600 dark:text-rose-400">
+              {actionError}
+            </div>
+          )}
           <div className="mt-4 space-y-3">
             <Input
-              placeholder="Enter UTR / RRN (optional)"
+              placeholder="Enter UTR / RRN (required to confirm without CSV)"
               value={utrInput}
               onChange={(e) => setUtrInput(e.target.value)}
             />
@@ -132,6 +150,16 @@ export function TransactionDetailPage() {
                 disabled={transitionMutation.isPending}
               >
                 Mark Settled
+              </Button>
+            )}
+            {(txn.status === "confirmed" || txn.status === "settled") && (
+              <Button
+                variant="outline"
+                className="w-full"
+                onClick={() => transitionMutation.mutate("refunded")}
+                disabled={transitionMutation.isPending}
+              >
+                Mark Refunded
               </Button>
             )}
             {!["failed", "reversed", "refunded"].includes(txn.status) && (
@@ -171,6 +199,37 @@ export function TransactionDetailPage() {
             </div>
           ))}
         </div>
+      </Card>
+
+      <Card className="p-6">
+        <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
+          <History className="h-4 w-4 text-sky-500" />
+          <span>Immutable Audit History</span>
+        </div>
+        {!auditLogs || auditLogs.length === 0 ? (
+          <p className="mt-3 text-xs text-slate-500">No audit entries recorded for this transaction.</p>
+        ) : (
+          <div className="mt-4 space-y-2.5">
+            {auditLogs.map((log) => (
+              <div
+                key={log.id}
+                className="flex flex-col justify-between gap-1 rounded-lg border border-slate-200 px-3 py-2 text-xs sm:flex-row sm:items-center dark:border-slate-800"
+              >
+                <div>
+                  <span className="font-mono font-semibold text-slate-800 dark:text-slate-200">
+                    {log.action}
+                  </span>
+                  <span className="ml-2 text-slate-500">
+                    {JSON.stringify(log.details)}
+                  </span>
+                </div>
+                <span className="shrink-0 text-slate-500">
+                  {formatISTDateTime(log.created_at)}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
       </Card>
     </div>
   );

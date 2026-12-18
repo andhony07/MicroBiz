@@ -10,6 +10,14 @@ from app.models.store import ReceivingAccount
 from app.schemas.qr import QRValidationResult
 
 UPI_VPA_REGEX = re.compile(r"^[a-zA-Z0-9.\-_]{2,64}@[a-zA-Z0-9]{2,32}$")
+MCC_REGEX = re.compile(r"^\d{4}$")
+TR_REGEX = re.compile(r"^[a-zA-Z0-9.\-_]{1,35}$")
+_CONTROL_CHARS = re.compile(r"[\x00-\x1f\x7f]")
+
+
+def _sanitize_upi_text(value: str, max_len: int) -> str:
+    """Strip control characters cleanly while preserving UTF-8 & special characters for URL encoding."""
+    return _CONTROL_CHARS.sub(" ", value).strip()[:max_len]
 
 
 def build_upi_intent_uri(
@@ -27,7 +35,7 @@ def build_upi_intent_uri(
     if not UPI_VPA_REGEX.match(upi_id):
         raise ValidationError("Configured receiving UPI ID is invalid")
 
-    beneficiary = account.account_holder_name.strip()
+    beneficiary = _sanitize_upi_text(account.account_holder_name, 150)
     if not beneficiary:
         raise ValidationError("Beneficiary name is required on the receiving account")
 
@@ -42,14 +50,23 @@ def build_upi_intent_uri(
             raise ValidationError("UPI QR fixed amount must be between ₹0.01 and ₹1,00,000.00")
         params.append(("am", f"{fixed_amount.quantize(Decimal('0.01')):.2f}"))
 
-    if transaction_note.strip():
-        params.append(("tn", transaction_note.strip()[:80]))
+    clean_note = _sanitize_upi_text(transaction_note, 80)
+    if clean_note:
+        params.append(("tn", clean_note))
 
     if transaction_ref and transaction_ref.strip():
-        params.append(("tr", transaction_ref.strip()[:35]))
+        clean_ref = transaction_ref.strip()[:35]
+        if not TR_REGEX.match(clean_ref):
+            raise ValidationError(
+                "Transaction reference (tr) must contain only alphanumeric, '.', '-', or '_' characters"
+            )
+        params.append(("tr", clean_ref))
 
-    if account.merchant_category_code:
-        params.append(("mc", account.merchant_category_code.strip()))
+    if account.merchant_category_code and account.merchant_category_code.strip():
+        mcc = account.merchant_category_code.strip()
+        if not MCC_REGEX.match(mcc):
+            raise ValidationError("Merchant category code (mc) must be a 4-digit code")
+        params.append(("mc", mcc))
 
     query = "&".join(f"{k}={quote_plus(v)}" for k, v in params)
     uri = f"upi://pay?{query}"
@@ -83,13 +100,24 @@ def validate_upi_intent_uri(upi_uri: str, account: ReceivingAccount) -> QRValida
     cu = (qs.get("cu") or [""])[0]
     am_raw = (qs.get("am") or [None])[0]
     mc = (qs.get("mc") or [None])[0]
+    tr = (qs.get("tr") or [None])[0]
 
-    if pa != account.upi_id:
+    if pa != account.upi_id or not UPI_VPA_REGEX.match(pa):
         raise ValidationError("QR UPI ID does not match configured receiving account")
-    if not pn:
-        raise ValidationError("QR beneficiary name (pn) is missing")
+    expected_pn = _sanitize_upi_text(account.account_holder_name, 150)
+    if not pn or pn != expected_pn:
+        raise ValidationError("QR beneficiary name (pn) does not match configured receiving account")
     if cu != "INR":
         raise ValidationError("QR currency (cu) must be INR")
+    if mc is not None and not MCC_REGEX.match(mc):
+        raise ValidationError("Invalid merchant category code (mc) in UPI URI")
+    expected_mcc = (
+        account.merchant_category_code.strip() if account.merchant_category_code else None
+    )
+    if expected_mcc != mc:
+        raise ValidationError("QR merchant category code does not match configured account")
+    if tr is not None and not TR_REGEX.match(tr):
+        raise ValidationError("Invalid transaction reference (tr) in UPI URI")
 
     amount: Optional[Decimal] = None
     if am_raw is not None:
@@ -97,8 +125,8 @@ def validate_upi_intent_uri(upi_uri: str, account: ReceivingAccount) -> QRValida
             amount = Decimal(am_raw).quantize(Decimal("0.01"))
         except Exception as exc:
             raise ValidationError("Invalid amount in UPI URI") from exc
-        if amount <= Decimal("0.00"):
-            raise ValidationError("Amount in UPI URI must be positive")
+        if amount <= Decimal("0.00") or amount > Decimal("100000.00"):
+            raise ValidationError("Amount in UPI URI must be between ₹0.01 and ₹1,00,000.00")
 
     warnings: list[str] = []
     if not account.is_verified:

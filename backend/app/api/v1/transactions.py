@@ -12,6 +12,7 @@ from app.api.deps import get_owner_store, require_role
 from app.core.database import get_db
 from app.models.auth import User
 from app.models.store import Store
+from app.schemas.analytics import AuditLogOut
 from app.schemas.transaction import (
     PaginatedTransactionsOut,
     TransactionCreate,
@@ -23,6 +24,7 @@ from app.services.transaction_service import (
     create_transaction,
     export_transactions_csv,
     get_transaction_detail,
+    list_transaction_audit_logs,
     list_transactions,
     seed_demo_transactions,
     update_transaction_status,
@@ -37,6 +39,7 @@ def get_transactions(
     status_filter: Optional[str] = Query(default=None, alias="status"),
     evidence_source: Optional[str] = Query(default=None),
     payment_type: Optional[str] = Query(default=None),
+    reconciliation_status: Optional[str] = Query(default=None),
     date_from: Optional[datetime] = Query(default=None),
     date_to: Optional[datetime] = Query(default=None),
     include_demo: bool = Query(default=False),
@@ -55,6 +58,7 @@ def get_transactions(
         status=status_filter,
         evidence_source=evidence_source,
         payment_type=payment_type,
+        reconciliation_status=reconciliation_status,
         date_from=date_from,
         date_to=date_to,
         include_demo=include_demo,
@@ -120,6 +124,17 @@ def get_txn_detail(
     """Get full transaction details including immutable evidence records."""
     txn = get_transaction_detail(db, store_id=store.id, transaction_id=transaction_id)
     return TransactionDetailOut.model_validate(txn)
+
+
+@router.get("/{transaction_id}/audit", response_model=list[AuditLogOut])
+def get_txn_audit(
+    transaction_id: UUID,
+    _: User = Depends(require_role("owner")),
+    store: Store = Depends(get_owner_store),
+    db: Session = Depends(get_db),
+) -> list[AuditLogOut]:
+    """Get audit log trail for a transaction."""
+    return list_transaction_audit_logs(db, store_id=store.id, transaction_id=transaction_id)
 
 
 @router.patch("/{transaction_id}/status", response_model=TransactionOut)

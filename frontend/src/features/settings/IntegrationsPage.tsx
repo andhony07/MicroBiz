@@ -15,6 +15,7 @@ export function IntegrationsPage() {
   const [clientId, setClientId] = useState("");
   const [clientSecret, setClientSecret] = useState("");
   const [webhookSecret, setWebhookSecret] = useState("");
+  const [confirmOfficialApi, setConfirmOfficialApi] = useState(false);
 
   const { data: providers } = useQuery({
     queryKey: ["providers"],
@@ -40,6 +41,7 @@ export function IntegrationsPage() {
     onSuccess: () => {
       setClientSecret("");
       setWebhookSecret("");
+      setConfirmOfficialApi(false);
       qc.invalidateQueries({ queryKey: ["providers"] });
       notify("Official Bank API configuration encrypted and saved.");
     },
@@ -57,6 +59,18 @@ export function IntegrationsPage() {
         </p>
       </div>
 
+      <Card className="border-emerald-500/30 bg-emerald-500/5 p-5 space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="text-sm font-semibold text-emerald-700 dark:text-emerald-300">
+            Active Primary Workflow: Bank Statement CSV Verification (Free-First)
+          </div>
+          <StatusBadge status="confirmed" />
+        </div>
+        <p className="text-xs text-slate-600 dark:text-slate-300">
+          Collections received on your existing GPay / UPI QR are verified by importing your bank statement CSV in Bank Reconciliation. No payment gateway, bank login, OTP, UPI PIN, or paid API subscription is required. Official Bank API and Android Companion adapters below remain intentionally unconfigured unless formally onboarded.
+        </p>
+      </Card>
+
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {providers?.map((p) => (
           <Card key={p.id} className="p-5">
@@ -67,6 +81,11 @@ export function IntegrationsPage() {
             <div className="mt-2 text-xs text-slate-500">
               Code: <span className="font-mono">{p.provider_code}</span>
             </div>
+            {p.status === "unconfigured" && (
+              <div className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+                Optional future extension — not required for CSV-first payment verification.
+              </div>
+            )}
             {p.configured_keys.length > 0 && (
               <div className="mt-2 text-xs text-emerald-500">
                 Encrypted secrets: {p.configured_keys.join(", ")}
@@ -77,9 +96,9 @@ export function IntegrationsPage() {
       </div>
 
       <Card className="p-6 space-y-4">
-        <h3 className="text-sm font-semibold">Configure Official Bank / Aggregator API</h3>
+        <h3 className="text-sm font-semibold">Optional: Configure Official Bank / Aggregator API</h3>
         <p className="text-xs text-slate-500">
-          Secrets are encrypted at rest with Fernet and never returned in API responses. Leave unconfigured if using Bank Statement CSV Reconciliation.
+          Secrets are encrypted at rest with Fernet and never returned in API responses. Leave unconfigured while operating in CSV-first GPay QR mode.
         </p>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Input placeholder="Official API Base URL" value={apiUrl} onChange={(e) => setApiUrl(e.target.value)} />
@@ -87,9 +106,17 @@ export function IntegrationsPage() {
           <Input type="password" placeholder="Client Secret" value={clientSecret} onChange={(e) => setClientSecret(e.target.value)} />
           <Input type="password" placeholder="Webhook Signing Secret" value={webhookSecret} onChange={(e) => setWebhookSecret(e.target.value)} />
         </div>
+        <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+          <input
+            type="checkbox"
+            checked={confirmOfficialApi}
+            onChange={(e) => setConfirmOfficialApi(e.target.checked)}
+          />
+          <span>I confirm these credentials come from an officially approved merchant/bank API (never personal passwords or PINs).</span>
+        </label>
         <Button
           onClick={() => configureBankMut.mutate()}
-          disabled={!apiUrl || !webhookSecret || configureBankMut.isPending}
+          disabled={!confirmOfficialApi || !apiUrl || !webhookSecret || configureBankMut.isPending}
         >
           Save Encrypted Credentials
         </Button>

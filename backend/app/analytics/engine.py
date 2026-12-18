@@ -10,11 +10,13 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.models.reconciliation import ReconciliationBatch, ReconciliationRecord
 from app.models.transaction import Transaction
 from app.schemas.analytics import (
     AnalyticsKPIs,
     AnalyticsOverviewOut,
     HourlyPoint,
+    PaymentMethodBreakdownPoint,
     StatusDistributionPoint,
     TimeSeriesPoint,
 )
@@ -101,6 +103,10 @@ def compute_analytics_overview(
     pending_amt = ZERO
     reversed_amt = ZERO
     refunded_amt = ZERO
+    reversed_cnt = 0
+    refunded_cnt = 0
+    reconcilable_cnt = 0
+    reconciled_cnt = 0
 
     daily_totals: dict[date, Decimal] = defaultdict(lambda: ZERO)
     daily_counts: dict[date, int] = defaultdict(int)
@@ -114,6 +120,8 @@ def compute_analytics_overview(
     dow_counts: dict[int, int] = defaultdict(int)
     status_totals: dict[str, Decimal] = defaultdict(lambda: ZERO)
     status_counts: dict[str, int] = defaultdict(int)
+    method_totals: dict[str, Decimal] = defaultdict(lambda: ZERO)
+    method_counts: dict[str, int] = defaultdict(int)
 
     current_period_rev = ZERO
     previous_period_rev = ZERO
@@ -150,12 +158,21 @@ def compute_analytics_overview(
                 pending_amt += amt
             elif txn.status == "reversed":
                 reversed_amt += amt
+                reversed_cnt += 1
             elif txn.status == "refunded":
                 refunded_amt += amt
+                refunded_cnt += 1
+
+            if txn.payment_type == "customer_payment" and txn.status in CONFIRMED_STATUSES | PENDING_STATUSES:
+                reconcilable_cnt += 1
+                if txn.reconciliation_status in {"matched", "manual_reviewed"}:
+                    reconciled_cnt += 1
 
             if is_confirmed_sale:
                 current_period_rev += amt
                 confirmed_amounts.append(amt)
+                method_totals[txn.evidence_source] += amt
+                method_counts[txn.evidence_source] += 1
                 daily_totals[d] += amt
                 daily_counts[d] += 1
 
@@ -244,6 +261,40 @@ def compute_analytics_overview(
         if status_counts[st] > 0
     ]
 
+    method_breakdown = [
+        PaymentMethodBreakdownPoint(
+            method=m,
+            count=method_counts[m],
+            amount=method_totals[m],
+        )
+        for m in sorted(method_totals.keys())
+        if method_counts[m] > 0
+    ]
+
+    # Unmatched / unreviewed statement credits across live imported batches
+    unmatched_records = list(
+        db.scalars(
+            select(ReconciliationRecord)
+            .join(ReconciliationBatch, ReconciliationRecord.batch_id == ReconciliationBatch.id)
+            .where(
+                ReconciliationBatch.store_id == store_id,
+                ReconciliationRecord.direction == "credit",
+                ReconciliationRecord.match_status.in_(["unmatched", "suggested_match", "ambiguous"]),
+            )
+        ).all()
+    )
+    unmatched_credits_count = len(unmatched_records)
+    unmatched_credits_amount = sum(
+        (Decimal(r.amount).quantize(Decimal("0.01")) for r in unmatched_records), ZERO
+    )
+    reconciliation_rate_pct = (
+        (Decimal(reconciled_cnt) / Decimal(reconcilable_cnt) * Decimal("100")).quantize(
+            Decimal("0.01")
+        )
+        if reconcilable_cnt > 0
+        else ZERO
+    )
+
     dow_names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
     day_of_week_activity = [
         TimeSeriesPoint(
@@ -280,6 +331,11 @@ def compute_analytics_overview(
         pending_verification_amount=pending_amt,
         reversed_amount=reversed_amt,
         refunded_amount=refunded_amt,
+        reversed_count=reversed_cnt,
+        refunded_count=refunded_cnt,
+        unmatched_credits_count=unmatched_credits_count,
+        unmatched_credits_amount=unmatched_credits_amount,
+        reconciliation_rate_pct=reconciliation_rate_pct,
         include_demo=include_demo,
     )
 
@@ -290,6 +346,7 @@ def compute_analytics_overview(
         monthly_series=monthly_series,
         hourly_distribution=hourly_distribution,
         status_distribution=status_distribution,
+        method_breakdown=method_breakdown,
         day_of_week_activity=day_of_week_activity,
         previous_period_revenue=previous_period_rev,
         current_period_revenue=current_period_rev,

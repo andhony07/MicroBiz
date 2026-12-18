@@ -20,6 +20,7 @@ from app.models.qr_report_audit import Report
 from app.models.reconciliation import ReconciliationBatch
 from app.models.store import Store
 from app.models.transaction import Transaction
+from app.utils.csv_safety import sanitize_csv_cell
 
 IST = ZoneInfo("Asia/Kolkata")
 
@@ -99,7 +100,7 @@ def generate_report(
         ).all()
         for b in batches:
             rows.append([
-                b.filename,
+                sanitize_csv_cell(b.filename),
                 str(b.total_rows),
                 str(b.matched_count),
                 str(b.unmatched_credits_count),
@@ -123,7 +124,7 @@ def generate_report(
                 j.event_type,
                 j.status,
                 str(j.attempt_count),
-                (j.last_error or "")[:80],
+                sanitize_csv_cell((j.last_error or "")[:80]),
                 j.created_at.astimezone(IST).strftime("%Y-%m-%d %H:%M"),
             ])
         summary_totals = {
@@ -157,8 +158,8 @@ def generate_report(
             elif t.status in {"reversed", "refunded"}:
                 reversed_total += amt
             rows.append([
-                t.internal_reference,
-                t.external_utr or "-",
+                sanitize_csv_cell(t.internal_reference),
+                sanitize_csv_cell(t.external_utr or "-"),
                 format_inr(amt),
                 t.status,
                 t.payment_type,
@@ -189,7 +190,7 @@ def generate_report(
     if export_format == "csv":
         buf = io.StringIO()
         writer = csv.writer(buf)
-        writer.writerow(["Store", store.name])
+        writer.writerow(["Store", sanitize_csv_cell(store.name)])
         writer.writerow(["Report Type", report_type])
         writer.writerow(["Date Range", range_label])
         writer.writerow(["Generated At", generated_at_ist])

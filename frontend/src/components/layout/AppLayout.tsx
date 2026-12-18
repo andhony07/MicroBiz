@@ -3,7 +3,10 @@ import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard,
   ArrowLeftRight,
+  BookOpen,
+  Coins,
   QrCode,
+  Truck,
   BarChart3,
   FileCheck2,
   Bell,
@@ -24,6 +27,9 @@ import { cn } from "../ui/Primitives";
 const NAV_ITEMS = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard },
   { to: "/transactions", label: "Transactions", icon: ArrowLeftRight },
+  { to: "/ledger", label: "Financial Ledger", icon: BookOpen },
+  { to: "/operations/cash", label: "Cash & Categories", icon: Coins },
+  { to: "/suppliers", label: "Suppliers & Dues", icon: Truck },
   { to: "/qr-studio", label: "QR Studio", icon: QrCode },
   { to: "/analytics", label: "Analytics", icon: BarChart3 },
   { to: "/reconciliation", label: "Reconciliation", icon: FileCheck2 },

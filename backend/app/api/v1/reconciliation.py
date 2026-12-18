@@ -18,12 +18,16 @@ from app.models.auth import User
 from app.models.reconciliation import ReconciliationBatch, ReconciliationRecord
 from app.models.store import Store
 from app.schemas.reconciliation import (
+    CSVPreviewOut,
     ReconciliationBatchOut,
+    ReconciliationLedgerClassifyRequest,
     ReconciliationRecordOut,
     ReconciliationReviewAction,
 )
 from app.services.reconciliation_service import (
+    classify_reconciliation_record_to_ledger,
     import_and_reconcile_csv,
+    preview_csv_statement,
     review_reconciliation_record,
 )
 
@@ -60,10 +64,30 @@ async def preview_csv_headers(
     return {"headers": parser.detect_headers(content)}
 
 
+@router.post("/preview", response_model=CSVPreviewOut)
+async def preview_statement(
+    file: UploadFile = File(...),
+    column_mapping_json: Optional[str] = Form(default=None),
+    date_format: str = Form(default="auto_dmy"),
+    _: User = Depends(require_role("owner")),
+) -> CSVPreviewOut:
+    """Preview detected headers, column mapping, parsed rows, balances, and parse errors before import."""
+    content = await file.read()
+    mapping = json.loads(column_mapping_json) if column_mapping_json else None
+    return preview_csv_statement(
+        filename=file.filename or "statement.csv",
+        content=content,
+        column_mapping=mapping,
+        date_format=date_format,
+    )
+
+
 @router.post("/import", response_model=ReconciliationBatchOut, status_code=status.HTTP_201_CREATED)
 async def import_statement(
     file: UploadFile = File(...),
     column_mapping_json: Optional[str] = Form(default=None),
+    receiving_account_id: Optional[UUID] = Form(default=None),
+    date_format: str = Form(default="auto_dmy"),
     current_user: User = Depends(require_role("owner")),
     store: Store = Depends(get_owner_store),
     db: Session = Depends(get_db),
@@ -78,6 +102,8 @@ async def import_statement(
         filename=file.filename or "statement.csv",
         content=content,
         column_mapping=mapping,
+        receiving_account_id=receiving_account_id,
+        date_format=date_format,
     )
     return ReconciliationBatchOut.model_validate(batch)
 
@@ -126,5 +152,29 @@ def review_record(
         record_id=record_id,
         user_id=current_user.id,
         review=payload,
+    )
+    return ReconciliationRecordOut.model_validate(rec)
+
+
+@router.post(
+    "/batches/{batch_id}/records/{record_id}/classify-ledger",
+    response_model=ReconciliationRecordOut,
+)
+def classify_record_to_ledger(
+    batch_id: UUID,
+    record_id: UUID,
+    payload: ReconciliationLedgerClassifyRequest,
+    current_user: User = Depends(require_role("owner")),
+    store: Store = Depends(get_owner_store),
+    db: Session = Depends(get_db),
+) -> ReconciliationRecordOut:
+    """Approve a statement row into the Financial Ledger, exclude it, or resolve a duplicate."""
+    rec = classify_reconciliation_record_to_ledger(
+        db,
+        store=store,
+        batch_id=batch_id,
+        record_id=record_id,
+        user_id=current_user.id,
+        payload=payload,
     )
     return ReconciliationRecordOut.model_validate(rec)

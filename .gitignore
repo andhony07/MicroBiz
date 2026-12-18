@@ -1,7 +1,11 @@
-# Environment
+# Environment & Secrets
 .env
 .env.local
 .env.*.local
+*.pem
+*.key
+*service-account*.json
+*firebase-adminsdk*.json
 
 # Python
 __pycache__/
@@ -22,11 +26,13 @@ frontend/dist/
 frontend/.vite/
 frontend/playwright-report/
 frontend/test-results/
+*.tsbuildinfo
 
 # Local storage & uploads
 *.db
 *.sqlite3
 uploads/
+backups/
 logs/
 *.log
 

@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from app.core.exceptions import NotFoundError, ValidationError
 from app.models.notification import NotificationPreference
 from app.models.provider import PaymentProvider
+from app.models.qr_report_audit import QRConfiguration
 from app.models.store import ReceivingAccount, Store
 from app.schemas.store import (
     ReceivingAccountCreate,
@@ -234,6 +235,18 @@ def update_receiving_account(
             account.is_verified = updates["is_verified"]
             changed_fields.append("is_verified")
 
+    deactivated_qr_count = 0
+    if any(f in changed_fields for f in ("upi_id", "account_holder_name", "merchant_category_code")):
+        stale_qrs = db.scalars(
+            select(QRConfiguration).where(
+                QRConfiguration.receiving_account_id == account.id,
+                QRConfiguration.is_active.is_(True),
+            )
+        ).all()
+        for qr_cfg in stale_qrs:
+            qr_cfg.is_active = False
+            deactivated_qr_count += 1
+
     record_audit_event(
         db,
         action="receiving_account.updated",
@@ -244,6 +257,7 @@ def update_receiving_account(
         details={
             "updated_fields": changed_fields,
             "verification_invalidated": verification_invalidated,
+            "deactivated_qr_configs": deactivated_qr_count,
             "result": "success",
         },
         commit=False,

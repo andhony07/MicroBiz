@@ -1,6 +1,15 @@
 """SQLAlchemy ORM models."""
 
 from app.models.auth import Role, User, UserSession
+from app.models.ledger import FinancialLedgerEntry
+from app.models.messaging import WebsiteChatMessage
+from app.models.operations import (
+    DailyCashClosing,
+    ExpenseCategory,
+    Supplier,
+    SupplierBill,
+    SupplierPayment,
+)
 from app.models.notification import (
     NotificationDeliveryLog,
     NotificationJob,
@@ -32,4 +41,11 @@ __all__ = [
     "QRConfiguration",
     "Report",
     "AuditLog",
+    "FinancialLedgerEntry",
+    "ExpenseCategory",
+    "DailyCashClosing",
+    "Supplier",
+    "SupplierBill",
+    "SupplierPayment",
+    "WebsiteChatMessage",
 ]

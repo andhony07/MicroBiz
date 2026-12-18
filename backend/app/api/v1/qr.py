@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_owner_store, require_role
 from app.core.database import get_db
-from app.core.exceptions import NotFoundError
+from app.core.exceptions import NotFoundError, ValidationError
 from app.models.auth import User
 from app.models.qr_report_audit import QRConfiguration
 from app.models.store import ReceivingAccount, Store
@@ -24,15 +24,15 @@ router = APIRouter(prefix="/qr", tags=["QR Studio"])
 
 @router.get("/configs", response_model=list[QRConfigurationOut])
 def list_qr_configs(
+    include_inactive: bool = Query(default=False),
     store: Store = Depends(get_owner_store),
     db: Session = Depends(get_db),
 ) -> list[QRConfigurationOut]:
-    """List saved QR configurations for the store."""
-    configs = db.scalars(
-        select(QRConfiguration)
-        .where(QRConfiguration.store_id == store.id)
-        .order_by(QRConfiguration.created_at.desc())
-    ).all()
+    """List saved active QR configurations for the store (optionally including historical inactive ones)."""
+    stmt = select(QRConfiguration).where(QRConfiguration.store_id == store.id)
+    if not include_inactive:
+        stmt = stmt.where(QRConfiguration.is_active.is_(True))
+    configs = db.scalars(stmt.order_by(QRConfiguration.created_at.desc())).all()
     return [QRConfigurationOut.model_validate(c) for c in configs]
 
 
@@ -59,6 +59,7 @@ def generate_qr(
         account=account,
         fixed_amount=payload.fixed_amount,
         transaction_note=payload.transaction_note,
+        transaction_ref=payload.transaction_ref,
     )
     validation = validate_upi_intent_uri(upi_uri, account)
     validation.warnings = list(dict.fromkeys(validation.warnings + warnings))
@@ -115,6 +116,10 @@ def download_qr_image(
     )
     if not cfg:
         raise NotFoundError("QR configuration not found")
+    if not cfg.is_active:
+        raise ValidationError(
+            "This QR configuration was deactivated after receiving account changes. Please generate a new QR."
+        )
 
     account = db.scalar(
         select(ReceivingAccount).where(ReceivingAccount.id == cfg.receiving_account_id)
