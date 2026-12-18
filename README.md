@@ -1,82 +1,351 @@
 # MicroBiz — Financial Intelligence for Small Businesses
 
-*Turning everyday business transactions into actionable financial insights.*
+**Turning everyday business transactions into actionable financial insights.**
 
-MicroBiz (evolved from the PayTrack UPI payment-management foundation) is a financial intelligence platform for small grocery shops, neighborhood retailers, and micro-enterprises. It unifies cash sales, digital UPI collections, expenses, CSV bank statement reconciliation, daily cash closings, and supplier payables into a single store-isolated workspace.
+MicroBiz is a financial management and intelligence platform designed for small grocery shops, neighborhood retailers, and micro-enterprises.
 
-## Core Principles
+It brings cash transactions, UPI collections, expenses, supplier payables, and CSV-based bank statement reconciliation into one unified workspace — helping business owners understand their financial position through accurate records and explainable insights.
 
-- **Zero Custody / Non-Intermediary:** MicroBiz is **not** a payment aggregator, wallet, or payment gateway. It never holds customer funds or initiates bank transfers.
-- **CSV-Only Bank Statement Ingestion:** No direct Google Pay, PhonePe, or live bank API integration is assumed or claimed. Bank statement reconciliation uses uploaded CSV statements with explicit owner review.
-- **Financial Correctness First:** All monetary values use fixed-precision `Decimal` (`Numeric(14, 2)`), `Asia/Kolkata` (IST) calendar boundaries, and idempotency/unique constraints. Pending/detected records **never** count toward confirmed revenue; supplier bills create payables until paid; **Net Cash Movement** (`Recorded Income - Recorded Expenses`) is never labeled accounting profit.
-- **Deterministic Insights:** Business insights are calculated deterministically from verified/recorded ledger and reconciliation data.
+**Built with React, TypeScript, FastAPI, PostgreSQL, and Python.**
 
-## Implemented Features (Through Stage 5.1.1)
+---
 
-- **Authentication, RBAC & Store Isolation:** `bcrypt` password hashing, short-lived JWT access + refresh tokens with `jti` session revocation, login lockout, and strict per-store isolation.
-- **QR Studio & Receiving Account Management:** Static and fixed-amount UPI QR generation with receiving account verification.
-- **Stage 1 — Unified Financial Ledger:** Cash and digital income/expense tracking, filtering, pagination, and auditable reversals.
-- **Stage 2 — CSV Bank Statement Reconciliation & Ledger Linking:** Delimiter/BOM-tolerant CSV import, deterministic UTR/amount/date-window matching, duplicate/ambiguous protection, and explicit owner classification into the ledger.
-- **Stage 3 — Financial Intelligence Dashboard:** Period comparisons (`Asia/Kolkata`), daily/weekly/monthly trends, payment-method and expense-category breakdowns, reconciliation status, and deterministic insights.
-- **Stage 4–4.5 — Cash & Expense Management:** Reusable store-scoped expense categories (`can_delete` audit protection), daily cash closing (`Expected Closing Cash` & `Cash Variance`), supplier directory, supplier bills/payables, partial/full payments with idempotency replay (`409` on conflicting payloads), and payment reversals.
-- **Stage 5.1–5.1.1 — Deployment Preparation:** Production fail-fast secret validation, Render `$PORT` support, Netlify SPA fallback (`_redirects` & `netlify.toml`), FCM HTTP v1 server-side push adapter, optional Celery (`CELERY_ENABLED=false`), and store-owner persisted WebSocket messaging (`POST /api/v1/ws/tickets` single-use ticket auth).
+## Overview
 
-## Architecture
+Small businesses often manage their finances across multiple sources: cash registers, UPI applications, bank statements, notebooks, and spreadsheets.
 
-- **Frontend:** React 18 + TypeScript + Vite (`frontend/dist`)
-- **Backend:** Python 3.12 + FastAPI + Uvicorn
-- **Database:** PostgreSQL 16 + SQLAlchemy 2.0 + Alembic (`i4d5e6f7a8b9` head)
-- **Background Workers (Optional / Local Docker):** Celery + Redis (for async SMS/WhatsApp/Push dispatch and 60s retries)
+MicroBiz addresses this fragmentation by providing a centralized financial workspace with:
 
-## Local Quick Start (Docker Compose)
+- Unified income and expense tracking.
+- Digital payment reconciliation through CSV statements.
+- Daily cash closing and variance tracking.
+- Supplier management and payable tracking.
+- Financial dashboards and performance trends.
+- Deterministic, data-grounded business insights.
+- Store-scoped authentication and access control.
 
-PayTrack/MicroBiz uses isolated host port `3001` (Nginx serves the frontend and reverse-proxies `/api/v1` to the internal FastAPI backend) and isolated Docker volumes (`paytrack_postgres_data`, `paytrack_backend_uploads`):
+The objective is simple: make business financial information easier to record, reconcile, understand, and act upon.
+
+## Core Features
+
+### 1. Unified Financial Ledger
+
+- Record cash and digital income and expenses.
+- Filter and paginate financial transactions.
+- Maintain auditable transaction reversals.
+- Distinguish pending, recorded, matched, and verified records.
+
+### 2. CSV-Based Payment Reconciliation
+
+- Import bank statements through CSV files.
+- Handle different delimiters and UTF-8 BOM.
+- Match transactions using UTR, amount, and date-window rules.
+- Detect duplicate and ambiguous matches.
+- Require explicit owner review before ledger classification.
+
+### 3. Financial Intelligence Dashboard
+
+- Daily, weekly, and monthly financial summaries.
+- Period-over-period comparisons.
+- Income and expense trends.
+- Payment-method breakdowns.
+- Expense-category analysis.
+- Reconciliation status and explainable insights.
+
+### 4. Cash and Expense Management
+
+- Daily cash closing.
+- Expected closing cash and cash variance.
+- Reusable expense categories.
+- Store-scoped expense records.
+- Auditable financial operations.
+
+### 5. Supplier and Payable Management
+
+- Supplier directory.
+- Supplier bills and payable tracking.
+- Partial and full supplier payments.
+- Idempotent payment processing.
+- Payment reversal support.
+
+### 6. UPI QR Studio
+
+- Static and fixed-amount UPI QR generation.
+- Receiving-account management.
+- QR configuration and account verification workflows.
+
+### 7. Authentication and Security
+
+- Password hashing using bcrypt.
+- JWT-based access and refresh authentication.
+- Session revocation using JWT identifiers (`jti`).
+- Login lockout protection.
+- Role-based access control.
+- Store-level data isolation.
+- Production configuration validation.
+
+### 8. Notifications and Website Messaging
+
+- Firebase Cloud Messaging HTTP v1 integration adapter.
+- Optional notification processing through Celery.
+- Persistent store-owner messaging.
+- Single-use, short-lived WebSocket authentication tickets.
+- Message persistence before acknowledgement.
+
+Customer-to-owner messaging is not currently available because customer identity and authentication have not yet been implemented.
+
+---
+
+## Financial Integrity Principles
+
+MicroBiz prioritizes financial correctness over superficial automation.
+
+| Principle            | Implementation                                   |
+| -------------------- | ------------------------------------------------ |
+| Monetary precision   | Python `Decimal` and PostgreSQL `Numeric(14, 2)` |
+| Business timezone    | `Asia/Kolkata`                                   |
+| Payment verification | Explicit classification and reconciliation       |
+| Duplicate protection | Idempotency and database constraints             |
+| Financial reversals  | Auditable records                                |
+| Supplier bills       | Create payables, not immediate cash expenses     |
+| Cash closing         | Reconciliation values, not new ledger entries    |
+| Financial reporting  | Recorded income minus recorded expenses          |
+
+**Important:** Net Cash Movement is not accounting profit.
+
+Imported bank statement rows are not automatically treated as confirmed payments. Financial insights are calculated from recorded and appropriately classified application data. AI-generated explanations, if introduced, must not replace deterministic financial calculations.
+
+## Technology Stack
+
+| Layer              | Technology                    |
+| ------------------ | ----------------------------- |
+| Frontend           | React 18, TypeScript, Vite    |
+| Backend            | Python 3.12, FastAPI, Uvicorn |
+| Database           | PostgreSQL 16                 |
+| ORM                | SQLAlchemy 2.0                |
+| Migrations         | Alembic                       |
+| Background jobs    | Celery                        |
+| Message broker     | Redis                         |
+| Authentication     | JWT, bcrypt                   |
+| Push notifications | Firebase Cloud Messaging      |
+| Containerization   | Docker, Docker Compose        |
+| Frontend server    | Nginx                         |
+
+### Architecture
+
+```text
+                 MicroBiz
+                    |
+          +---------+---------+
+          |                   |
+       Frontend             Backend
+     React + Vite          FastAPI
+          |                   |
+          |              SQLAlchemy
+          |                   |
+          +-------------------+
+                              |
+                         PostgreSQL
+                              |
+                       Alembic Migrations
+
+                 Optional Services
+                   /           \
+                Redis         Celery
+```
+
+## Local Development
+
+### Prerequisites
+
+- Git
+- Docker Desktop
+- Docker Compose
+- Node.js (for standalone frontend development)
+- Python 3.12 (for standalone backend development)
+
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/andhony07/MicroBiz.git
+cd MicroBiz
+```
+
+### 2. Configure environment variables
 
 ```powershell
-cp .env.example .env
-# Edit .env with unique SECRET_KEY, ENCRYPTION_KEY, POSTGRES_PASSWORD, and SEED_OWNER_PASSWORD
+Copy-Item .env.example .env
+```
+
+Generate unique secrets and configure the local database credentials in `.env`.
+
+Never commit `.env` or real credentials.
+
+### 3. Start the application
+
+```bash
 docker compose up -d --build
 ```
 
-- Frontend (via Nginx + `/api/v1` proxy): `http://localhost:3001`
-- OpenAPI / Swagger (when `APP_ENV=development`): `http://localhost:3001/api/v1/docs`
+### 4. Access MicroBiz
 
-## $0 Public Deployment Architecture (Preparation Only — Not Yet Deployed)
+| Service           | URL                               |
+| ----------------- | --------------------------------- |
+| Frontend          | http://localhost:3001             |
+| Backend API       | http://localhost:3001/api/v1      |
+| API documentation | http://localhost:3001/api/v1/docs |
 
-MicroBiz is prepared for a strict ₹0 / $0 public prototype deployment using:
-- **Frontend:** Netlify Free (`netlify.toml` + `frontend/public/_redirects` SPA fallback, `VITE_API_BASE_URL`)
-- **Backend:** Render Free Python Web Service (`render.yaml`, `alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT`, health check `/api/v1/health`)
-- **Database:** Supabase Free PostgreSQL (Supavisor IPv4 pooler + `sslmode=require`, fresh synthetic demo database only)
-- **Push & Messaging:** Firebase Cloud Messaging (HTTP v1, optional) and FastAPI WebSockets (single-use ticket auth)
+The API documentation endpoint is available in development mode.
 
-### Required Production Environment Variables (Names Only)
-- **Backend (Render):** `APP_ENV=production`, `DEMO_MODE_ENABLED=false`, `CELERY_ENABLED=false`, `TIMEZONE=Asia/Kolkata`, `DATABASE_URL`, `SECRET_KEY`, `ENCRYPTION_KEY`, `CORS_ORIGINS`, `SEED_OWNER_EMAIL`, `SEED_OWNER_PASSWORD`, and optionally `FCM_ENABLED`, `FCM_PROJECT_ID`, `FCM_SERVICE_ACCOUNT_JSON`, `FCM_VAPID_PUBLIC_KEY`.
-- **Frontend (Netlify):** `VITE_API_BASE_URL`.
+---
 
-## Explicit Deployment & Prototype Limitations
+## Free-Tier Deployment Architecture
 
-- **No Celery Background Worker on $0 Tier:** Render Free does not include free background workers; with `CELERY_ENABLED=false`, outbound async notifications remain safely `queued` in PostgreSQL without auto-dispatch.
-- **WhatsApp & SMS Disabled by Default:** Meta WhatsApp Cloud API and Indian DLT SMS gateways require paid/approved external credentials and are labeled `unavailable` unless configured.
-- **No Customer-to-Owner Chat:** MicroBiz currently models store `owner`/`staff` users only (no `Customer` identity/authentication model), so website messaging is restricted to authenticated store owners.
-- **Render Free Cold Starts & Ephemeral Disk:** Free Render web services sleep after 15 minutes of inactivity (~60s cold start), and local file uploads (`uploads/logos`) do not persist across container restarts/redeploys.
-- **Supabase Free Inactivity Pause:** Free Supabase projects pause after 7 consecutive days of zero database queries.
-- **Deployment Status:** Stage 5.1/5.2 prepares configuration and documentation only; public cloud deployment has **not** been executed yet.
+MicroBiz includes preparation for a public prototype deployment using free hosting tiers.
 
-## Documentation Index
+| Component          | Provider           | Purpose                       |
+| ------------------ | ------------------ | ----------------------------- |
+| Frontend           | Netlify Free       | React static hosting          |
+| Backend            | Render Free        | FastAPI web service           |
+| Database           | Supabase Free      | Hosted PostgreSQL             |
+| Push notifications | Firebase           | Optional browser push         |
+| Website messaging  | FastAPI WebSockets | Authenticated owner messaging |
 
-- [Architecture](docs/ARCHITECTURE.md)
-- [Database Schema](docs/DATABASE_SCHEMA.md)
-- [CSV-First Statement Reconciliation Guide](docs/CSV_STATEMENT_RECONCILIATION.md)
-- [Payment Integration & Receiving Account Onboarding](docs/PAYMENT_INTEGRATION.md)
-- [QR Generation](docs/QR_GENERATION.md)
-- [Notifications (SMS & WhatsApp)](docs/NOTIFICATIONS.md)
-- [Analytics Methodology](docs/ANALYTICS_METHODOLOGY.md)
-- [Security](docs/SECURITY.md)
-- [Local Setup](docs/LOCAL_SETUP.md)
-- [Deployment](docs/DEPLOYMENT.md)
-- [Testing](docs/TESTING.md)
-- [Stage 5.0 $0 Hosting Readiness](docs/MICROBIZ_STAGE_5_0_FREE_TIER_READINESS.md)
-- [Stage 5.1 Deployment Preparation](docs/MICROBIZ_STAGE_5_1_DEPLOYMENT_PREPARATION.md)
-- [Stage 5.1.1 Security Regression Report](docs/MICROBIZ_STAGE_5_1_1_SECURITY_REGRESSION_REPORT.md)
-- [Stage 5.2 GitHub Publication Audit](docs/MICROBIZ_STAGE_5_2_GITHUB_PUBLICATION_AUDIT.md)
-- [Known Limitations](docs/KNOWN_LIMITATIONS.md)
+**Deployment status: Prepared, not yet deployed.**
+
+The application source code is published on GitHub. Public cloud deployment and production verification are separate remaining steps.
+
+### Deployment Configuration
+
+- `render.yaml` — Render backend configuration.
+- `netlify.toml` — Netlify frontend configuration.
+- `frontend/public/_redirects` — SPA fallback routing.
+- `.env.example` — Environment variable reference.
+
+### Backend Environment Variables
+
+The production backend requires appropriately configured values for:
+
+```text
+APP_ENV
+DEMO_MODE_ENABLED
+CELERY_ENABLED
+TIMEZONE
+DATABASE_URL
+SECRET_KEY
+ENCRYPTION_KEY
+CORS_ORIGINS
+SEED_OWNER_EMAIL
+SEED_OWNER_PASSWORD
+```
+
+Optional notification configuration:
+
+```text
+FCM_ENABLED
+FCM_PROJECT_ID
+FCM_SERVICE_ACCOUNT_JSON
+FCM_VAPID_PUBLIC_KEY
+VAPID_SUBJECT
+```
+
+Use provider-generated credentials and configure them through the hosting provider's secret/environment-variable settings. Never publish secrets in GitHub.
+
+### Frontend Environment Variable
+
+```text
+VITE_API_BASE_URL
+```
+
+This must point to the deployed FastAPI API base URL.
+
+---
+
+## Known Limitations
+
+MicroBiz is being developed as a cost-conscious prototype. The following limitations are intentional and should be understood before deployment.
+
+**Payment integrations**
+
+- No direct Google Pay, PhonePe, or bank API integration.
+- No payment gateway or payment aggregation.
+- Bank statement ingestion is CSV-based and requires owner review.
+
+**Background processing**
+
+- The strict $0 hosting configuration does not include a Render background worker.
+- Celery is disabled using `CELERY_ENABLED=false`.
+- Asynchronous notification jobs may remain queued without a worker.
+
+**Messaging**
+
+- Customer-to-owner messaging is unavailable.
+- Website messaging is restricted to authenticated store owners.
+- WhatsApp and SMS delivery are disabled unless supported external credentials are configured.
+
+**Hosting**
+
+- Render Free services may sleep after inactivity and experience cold starts.
+- Render's local filesystem is ephemeral; uploaded files are not guaranteed to persist.
+- Supabase Free projects have inactivity-related pause limitations.
+- Free-tier limits and provider policies can change.
+
+**Deployment**
+
+- Public cloud deployment has not yet been completed or verified.
+- Production readiness must be established through deployment and end-to-end testing.
+
+---
+
+## Project Documentation
+
+Additional technical documentation is available in the `docs/` directory.
+
+| Document                                                     | Description                              |
+| ------------------------------------------------------------ | ---------------------------------------- |
+| [Architecture](docs/ARCHITECTURE.md)                         | Application architecture                 |
+| [Database Schema](docs/DATABASE_SCHEMA.md)                   | Database structure                       |
+| [Reconciliation Guide](docs/CSV_STATEMENT_RECONCILIATION.md) | CSV reconciliation                       |
+| [Payment Integration](docs/PAYMENT_INTEGRATION.md)           | Receiving accounts and payment workflows |
+| [QR Generation](docs/QR_GENERATION.md)                       | UPI QR implementation                    |
+| [Notifications](docs/NOTIFICATIONS.md)                       | Notification architecture                |
+| [Analytics Methodology](docs/ANALYTICS_METHODOLOGY.md)       | Financial calculation methodology        |
+| [Security](docs/SECURITY.md)                                 | Security practices                       |
+| [Local Setup](docs/LOCAL_SETUP.md)                           | Development setup                        |
+| [Deployment](docs/DEPLOYMENT.md)                             | Deployment instructions                  |
+| [Testing](docs/TESTING.md)                                   | Testing guidance                         |
+| [Known Limitations](docs/KNOWN_LIMITATIONS.md)               | Current limitations                      |
+
+Additional implementation and readiness reports are also available in `docs/`.
+
+---
+
+## Development Status
+
+| Stage             | Scope                             | Status           |
+| ----------------- | --------------------------------- | ---------------- |
+| Stage 1           | Unified financial ledger          | Completed        |
+| Stage 2           | CSV reconciliation                | Completed        |
+| Stage 3           | Financial intelligence            | Completed        |
+| Stage 4           | Cash and expense management       | Completed        |
+| Stage 4.5         | Controlled local deployment       | Completed        |
+| Stage 5.0         | Free hosting readiness            | Completed        |
+| Stage 5.1         | Cloud deployment preparation      | Completed        |
+| Stage 5.1.1       | Security and regression hardening | Conditional Pass |
+| Stage 5.2         | GitHub publication                | Completed        |
+| Stage 5.2.1–5.2.2 | Publication hardening and review  | Passed           |
+| Stage 5.3         | Public cloud deployment           | Pending          |
+
+## Repository
+
+**GitHub:** https://github.com/andhony07/MicroBiz
+
+## Project Vision
+
+MicroBiz aims to make reliable financial intelligence accessible to small businesses without requiring expensive enterprise software or complicated financial workflows.
+
+The long-term direction is to build a practical, secure, and explainable financial management platform that helps small business owners make better decisions using their own business data.
+
+---
+
+_MicroBiz — Built for small businesses. Designed around financial clarity._
