@@ -54,8 +54,30 @@ def test_production_fail_fast_rejects_dev_defaults():
         secret_key="prod-secret-key-with-more-than-32-characters-here",
         encryption_key=valid_fernet,
         seed_owner_password="StrongProdPassword!2026",
+        cors_origins='["https://microbiz-demo.netlify.app"]',
     )
     assert cfg.app_env == "production"
+    assert cfg.cors_origins == ["https://microbiz-demo.netlify.app"]
+
+    # Empty CORS_ORIGINS resolves safely to [] without crashing
+    cfg_empty_cors = Settings(
+        app_env="production",
+        secret_key="prod-secret-key-with-more-than-32-characters-here",
+        encryption_key=valid_fernet,
+        seed_owner_password="StrongProdPassword!2026",
+        cors_origins="",
+    )
+    assert cfg_empty_cors.cors_origins == []
+
+    # Wildcard '*' CORS_ORIGINS rejected in production
+    with pytest.raises(ValidationError, match="Wildcard"):
+        Settings(
+            app_env="production",
+            secret_key="prod-secret-key-with-more-than-32-characters-here",
+            encryption_key=valid_fernet,
+            seed_owner_password="StrongProdPassword!2026",
+            cors_origins='["*"]',
+        )
 
 
 def test_gateway_status_and_fcm_config_never_expose_secrets(

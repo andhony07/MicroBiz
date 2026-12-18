@@ -1,7 +1,8 @@
 """Application settings loaded from environment variables."""
 
+import json
 from functools import lru_cache
-from typing import List
+from typing import Any, List
 from zoneinfo import ZoneInfo
 
 from cryptography.fernet import Fernet
@@ -99,6 +100,26 @@ class Settings(BaseSettings):
     fcm_service_account_json: str = ""
     fcm_vapid_public_key: str = ""
 
+    @field_validator("cors_origins", mode="before")
+    @classmethod
+    def parse_cors_origins(cls, v: Any) -> List[str]:
+        """Safely parse CORS_ORIGINS JSON array or handle empty string without crashing."""
+        if v is None:
+            return []
+        if isinstance(v, str):
+            cleaned = v.strip()
+            if not cleaned:
+                return []
+            if cleaned.startswith("["):
+                parsed = json.loads(cleaned)
+                if not isinstance(parsed, list):
+                    raise ValueError("CORS_ORIGINS JSON must be a list of origin strings")
+                return [str(item).strip() for item in parsed if str(item).strip()]
+            return [part.strip() for part in cleaned.split(",") if part.strip()]
+        if isinstance(v, list):
+            return [str(item).strip() for item in v if str(item).strip()]
+        raise ValueError("Invalid CORS_ORIGINS format")
+
     @field_validator("encryption_key", mode="before")
     @classmethod
     def normalize_encryption_key(cls, v: str) -> str:
@@ -124,6 +145,8 @@ class Settings(BaseSettings):
                 )
             # Validate Fernet key format
             Fernet(self.encryption_key.encode("utf-8"))
+            if any(origin == "*" for origin in self.cors_origins):
+                raise ValueError("Wildcard '*' is not allowed in CORS_ORIGINS when APP_ENV=production")
             if self.seed_owner_password == "ChangeMe!PayTrack2026":
                 raise ValueError(
                     "SEED_OWNER_PASSWORD must be overridden from the dev default in production"
