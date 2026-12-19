@@ -8,7 +8,7 @@ It brings cash transactions, UPI collections, expenses, supplier payables, and C
 
 **Built with React, TypeScript, FastAPI, PostgreSQL, and Python.**
 
-🌐 **Live Application:** [https://microbiz-ly9e.netlify.app/](https://microbiz-ly9e.netlify.app/)
+🌐 **Live Demo:** [https://microbiz-ly9e.netlify.app/](https://microbiz-ly9e.netlify.app/)
 
 > **Deployment note:** The frontend is publicly hosted. Backend connectivity and owner sign-in are still being verified; this preview should not be treated as production-ready.
 
@@ -330,7 +330,7 @@ Additional implementation and readiness reports are also available in `docs/`.
 
 ## Project Links
 
-- **Live Application:** [https://microbiz-ly9e.netlify.app/](https://microbiz-ly9e.netlify.app/)
+- **Live Demo:** [https://microbiz-ly9e.netlify.app/](https://microbiz-ly9e.netlify.app/)
 - **GitHub Repository:** [https://github.com/andhony07/MicroBiz](https://github.com/andhony07/MicroBiz)
 
 ## Project Vision
