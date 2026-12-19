@@ -8,6 +8,8 @@ It brings cash transactions, UPI collections, expenses, supplier payables, and C
 
 **Built with React, TypeScript, FastAPI, PostgreSQL, and Python.**
 
+🌐 **Live Application:** [https://microbiz-ly9e.netlify.app/](https://microbiz-ly9e.netlify.app/)
+
 > **Project preview:** [https://microbiz-ly9e.netlify.app](https://microbiz-ly9e.netlify.app)  
 > The frontend is publicly hosted. Backend connectivity and owner sign-in are still being verified; this preview should not be treated as production-ready.
 
@@ -299,7 +301,7 @@ MicroBiz is being developed as a cost-conscious prototype. The following limitat
 
 **Deployment**
 
-- Public cloud deployment has not yet been completed or verified.
+- Full-stack deployment and end-to-end production verification are still pending.
 - Production readiness must be established through deployment and end-to-end testing.
 
 ---
@@ -327,25 +329,10 @@ Additional implementation and readiness reports are also available in `docs/`.
 
 ---
 
-## Development Status
+## Project Links
 
-| Stage             | Scope                             | Status           |
-| ----------------- | --------------------------------- | ---------------- |
-| Stage 1           | Unified financial ledger          | Completed        |
-| Stage 2           | CSV reconciliation                | Completed        |
-| Stage 3           | Financial intelligence            | Completed        |
-| Stage 4           | Cash and expense management       | Completed        |
-| Stage 4.5         | Controlled local deployment       | Completed        |
-| Stage 5.0         | Free hosting readiness            | Completed        |
-| Stage 5.1         | Cloud deployment preparation      | Completed        |
-| Stage 5.1.1       | Security and regression hardening | Conditional Pass |
-| Stage 5.2         | GitHub publication                | Completed        |
-| Stage 5.2.1–5.2.2 | Publication hardening and review  | Passed           |
-| Stage 5.3         | Public cloud deployment           | Pending          |
-
-## Repository
-
-**GitHub:** https://github.com/andhony07/MicroBiz
+- **Live Application:** [https://microbiz-ly9e.netlify.app/](https://microbiz-ly9e.netlify.app/)
+- **GitHub Repository:** [https://github.com/andhony07/MicroBiz](https://github.com/andhony07/MicroBiz)
 
 ## Project Vision
 
