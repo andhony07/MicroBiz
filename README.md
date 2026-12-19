@@ -10,8 +10,7 @@ It brings cash transactions, UPI collections, expenses, supplier payables, and C
 
 🌐 **Live Application:** [https://microbiz-ly9e.netlify.app/](https://microbiz-ly9e.netlify.app/)
 
-> **Project preview:** [https://microbiz-ly9e.netlify.app](https://microbiz-ly9e.netlify.app)  
-> The frontend is publicly hosted. Backend connectivity and owner sign-in are still being verified; this preview should not be treated as production-ready.
+> **Deployment note:** The frontend is publicly hosted. Backend connectivity and owner sign-in are still being verified; this preview should not be treated as production-ready.
 
 ---
 
