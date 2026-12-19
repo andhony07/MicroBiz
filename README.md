@@ -8,6 +8,9 @@ It brings cash transactions, UPI collections, expenses, supplier payables, and C
 
 **Built with React, TypeScript, FastAPI, PostgreSQL, and Python.**
 
+> **Project preview:** [https://microbiz-ly9e.netlify.app](https://microbiz-ly9e.netlify.app)  
+> The frontend is publicly hosted. Backend connectivity and owner sign-in are still being verified; this preview should not be treated as production-ready.
+
 ---
 
 ## Overview
@@ -211,7 +214,11 @@ MicroBiz includes preparation for a public prototype deployment using free hosti
 | Push notifications | Firebase           | Optional browser push         |
 | Website messaging  | FastAPI WebSockets | Authenticated owner messaging |
 
-**Deployment status: Prepared, not yet deployed.**
+**Deployment status: Public preview deployed; end-to-end production verification is still pending.**
+
+- **Frontend:** Published on Netlify at [microbiz-ly9e.netlify.app](https://microbiz-ly9e.netlify.app).
+- **Backend/API:** Deployment and routing require further verification. The current public preview has shown an owner sign-in API 404, so authentication should not be considered operational until that is resolved.
+- **Production readiness:** Not claimed. Verify API health, authentication, database connectivity, and critical workflows before using real business data.
 
 The application source code is published on GitHub. Public cloud deployment and production verification are separate remaining steps.
 
